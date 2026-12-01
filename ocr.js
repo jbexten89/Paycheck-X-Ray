@@ -183,10 +183,126 @@
       head: { payDate, kind, period: stub.period }, template: prev ? prev.payDate : null, prevStub: prev };
   }
 
-  /* Main entry. words: [{text,bbox:{x0,y0,x1,y1}}], text: full OCR text, tpl: previous stub, all: every saved stub (for the app format). */
+
+  /* ---- Two-column statement read row by row: each line name is paired with the amounts on its own row (so a line that's new
+     since the last stub can't shift the others). A tilted photo is straightened first: the tilt is measured from words that sit
+     side by side on one line. ---- */
+  function skewOf(words) {
+    const ws = words.map(w => w.bbox || w.b).filter(b => b && b.x1 > b.x0).map(b => ({ x: (b.x0 + b.x1) / 2, x0: b.x0, x1: b.x1, y: (b.y0 + b.y1) / 2, h: b.y1 - b.y0 })).sort((a, b) => a.x0 - b.x0);
+    const sl = [];
+    for (let i = 0; i < ws.length; i++) { const a = ws[i]; let best = null;
+      for (let j = i + 1; j < ws.length && ws[j].x0 - a.x1 < a.h * 6; j++) { const b = ws[j]; if (b.x0 < a.x1 - 2) continue; if (Math.abs(b.h - a.h) > a.h * 0.35) continue; if (Math.abs(b.y - a.y) > a.h * 0.5) continue; if (!best || b.x0 < best.x0) best = b }
+      if (best && best.x - a.x > a.h * 2) sl.push((best.y - a.y) / (best.x - a.x)) }
+    if (sl.length < 5) return 0; sl.sort((a, b) => a - b); return sl[sl.length >> 1] }
+  function parseRows(words, text, tpl, curTpl, all) {
+    const head = headerInfo(text, tpl), k = skewOf(words);
+    const W = words.map(w => ({ w, b: w.bbox || w.b })).map(o => ({ t: String(o.w.text), x0: o.b.x0, x1: o.b.x1, h: o.b.y1 - o.b.y0, y: (o.b.y0 + o.b.y1) / 2 - k * (o.b.x0 + o.b.x1) / 2, m: moneyToken(o.w) }));
+    const toks = W.filter(o => o.m).map(o => Object.assign({}, o.m, { y: o.y })), cols = findColumns(toks);
+    if (!cols) return null;
+    const hs = W.map(o => o.h).sort((a, b) => a - b), mh = hs[hs.length >> 1] || 20, gap = cols[1] - cols[0], tol = Math.max(30, gap * 0.22);
+    const curT = toks.filter(t => Math.abs(t.x1 - cols[0]) < tol), ytdT = toks.filter(t => Math.abs(t.x1 - cols[1]) < tol);
+    const leftMax = cols[0] - gap * 0.9;
+    const lw = W.filter(o => !o.m && o.x1 < leftMax && o.h > mh * 0.5 && /[A-Za-z0-9]/.test(o.t)).sort((a, b) => a.y - b.y), rows = [];
+    for (const o of lw) { const r = rows[rows.length - 1]; if (r && Math.abs(o.y - r.y) < mh * 0.55) { r.ws.push(o); r.y = (r.y * (r.ws.length - 1) + o.y) / r.ws.length } else rows.push({ y: o.y, ws: [o] }) }
+    rows.forEach(r => { r.ws.sort((a, b) => a.x0 - b.x0); r.label = r.ws.map(o => o.t).join(" ").replace(/\s+/g, " ").trim() });
+    /* A curled or tilted photo drifts the amounts down (or up) from their names as you go down the page, sometimes by
+       more than a row. Pair names and amounts in order, letting the gap between them change only a little from one
+       row to the next, and skip names or amounts that have no partner. */
+    const ds = []; for (let i = 1; i < rows.length; i++) ds.push(rows[i].y - rows[i - 1].y); ds.sort((a, b) => a - b);
+    const pitch = Math.max(mh * 1.2, ds[ds.length >> 1] || mh * 1.6);
+    const align = arr => { const T = arr.slice().sort((a, b) => a.y - b.y), n = rows.length, m = T.length, INF = 1e18;
+      const D = [...Array(n + 1)].map(() => Array(m + 1).fill(null)); D[0][0] = { c: 0, off: 0, from: null };
+      const put = (i, j, c, off, from) => { const o = D[i][j]; if (!o || c < o.c) D[i][j] = { c, off, from } };
+      for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const s0 = D[i][j]; if (!s0) continue;
+        if (i < n) put(i + 1, j, s0.c + 1, s0.off, [i, j, 0]);
+        if (j < m) put(i, j + 1, s0.c + 1, s0.off, [i, j, 0]);
+        if (i < n && j < m) { const d = T[j].y - rows[i].y, e = Math.abs(d - s0.off); if (e < pitch * 0.45) put(i + 1, j + 1, s0.c + e / (pitch * 0.3), d, [i, j, 1]) } }
+      const out = new Map(); let i = n, j = m; while (D[i][j] && D[i][j].from) { const [pi, pj, mt] = D[i][j].from; if (mt) out.set(rows[pi], T[pj]); i = pi; j = pj } return out };
+    const curA = align(curT), ytdA = align(ytdT), pick = (A, r) => A.get(r) || null;
+    let sec = null, started = false; const lines = [], obs = {}, obsY = {}; let net = null, netY = null;
+    /* headings are often half-read ("axable Benefits", "Tax Deductions"), so match them loosely */
+    const hdrOf = lab => { const n = lnorm(lab), lo = lab.toLowerCase(); if (n.length < 3 || n.length > 22) return null;
+      if (/deduction/.test(lo)) return /after|post/.test(lo) ? "posttax" : "pretax";
+      const H = [["earnings", "earnings"], ["taxablebenefits", "taxable"], ["benefits", "taxable"], ["memoinformation", "memo"], ["information", "memo"], ["taxes", "taxes"], ["netpay", "net"]];
+      for (const [h, sc] of H) if (lsim(n, h) >= (h.length > 8 ? 0.72 : 0.8)) return sc; return null };
+    const knownAll = []; for (const x of (all || []).slice(-12).concat(tpl ? [tpl] : [])) for (const i of x.items) if (!knownAll.some(q => q.sec === i.sec && q.label === i.label)) knownAll.push({ sec: i.sec, label: i.label });
+    const secOfKnown = lab => { let b = null, bs = 0; for (const q of knownAll) { const v = lsim(lnorm(q.label), lnorm(lab)); if (v > bs) { bs = v; b = q } } return bs >= 0.8 ? b.sec : null };
+    const stubs = (all || []).slice().sort((p, q) => p.payDate < q.payDate ? -1 : p.payDate > q.payDate ? 1 : (p.kind === "Additional") - (q.kind === "Additional"));
+    const before = stubs.filter(x => x.payDate < head.payDate || (x.payDate === head.payDate && head.kind === "Additional" && x.kind !== "Additional")), prev = before.length ? before[before.length - 1] : tpl;
+    const sameYear = prev && head.payDate && prev.payDate.slice(0, 4) === head.payDate.slice(0, 4);
+    /* stubs missing in between: year to date can't tell us what this check paid */
+    const consec = sameYear && (head.kind === "Additional" ? prev.payDate === head.payDate : (Date.parse(head.payDate) - Date.parse(prev.payDate)) / 864e5 <= 16);
+    for (const r of rows) {
+      const ks = secOfKnown(r.label), hs = ks ? null : hdrOf(r.label);
+      if (hs) { started = true; sec = hs; const c = pick(curA, r), y = pick(ytdA, r); if (sec === "net") { net = c ? c.cands[0] : null; netY = y ? y.cands[0] : null } else { if (c) obs[sec] = c.cands[0]; if (y) obsY[sec] = y.cands[0] } continue }
+      if (ks) { started = true; sec = ks }
+      else if (started && /\bw\s*[\/il1|]?\s*h\b/i.test(r.label)) sec = "taxes";
+      if (!started || !sec || sec === "net" || /direct\s*deposit|routing|account|hours|rate|amount/i.test(r.label)) continue;
+      if (r.label.length < 2) continue;
+      const c = pick(curA, r), y = pick(ytdA, r);
+      if (!c && !y && !ks) continue;
+      lines.push({ y: r.y, sec, label: r.label, cur: c ? c.cands[0] : 0, ytd: y ? y.cands[0] : null, curRead: !!c, ytdRead: !!y, ct: c, yt: y, status: "ok", note: "" });
+    }
+    if (lines.length < 5) return null;
+    const known = {}; for (const x of stubs.slice(-12).concat(tpl ? [tpl] : [])) for (const i of x.items) (known[i.sec] = known[i.sec] || new Set()).add(i.label);
+    const seen = new Set();
+    for (const l of lines) { let best = null, bs = 0; for (const kk of known[l.sec] || []) { const s2 = lsim(lnorm(kk), lnorm(l.label)); if (s2 > bs) { bs = s2; best = kk } }
+      if (best && bs >= 0.72 && !seen.has(l.sec + best)) l.label = best; else { l.isNew = true; l.note = "New line" } seen.add(l.sec + l.label) }
+    /* a garbled name: if last stub's year to date plus this check gives the year to date read here, it's that line */
+    if (sameYear) for (const l of lines.filter(x => x.isNew && x.ytd != null)) { const cand = prev.items.filter(i => !lines.some(q => q !== l && q.sec === i.sec && q.label === i.label) && (i.ytd || 0) > 0 && Math.abs(r2((i.ytd || 0) + (l.cur || 0)) - l.ytd) < 0.015);
+      const c1 = cand.filter(i => i.sec === l.sec), cc = c1.length ? c1 : cand;
+      if (cc.length === 1) { l.label = cc[0].label; l.sec = cc[0].sec; l.isNew = false; l.note = "" } }
+    /* the net pay row read as a stray line at the bottom */
+    if (net == null) { const sumOf = (s2, ex) => lines.filter(l => l.sec === s2 && l !== ex).reduce((a, l) => a + (l.cur || 0), 0);
+      const st = lines.filter(l => l.isNew && l.cur > 0 && Math.abs(r2(sumOf("earnings", l) - sumOf("pretax", l) - sumOf("posttax", l) - sumOf("taxes", l)) - l.cur) < 0.015).sort((p, q) => q.y - p.y)[0];
+      if (st) { net = st.cur; if (st.ytdRead && st.ytd !== st.cur) netY = st.ytd; lines.splice(lines.indexOf(st), 1) } }
+    /* still unnamed: pair with last stub's lines that weren't found, by likeness and then by order */
+    for (const s2 of SECS) { const nw = lines.filter(l => l.sec === s2 && l.isNew), miss = (prev ? prev.items : []).filter(i => i.sec === s2 && !lines.some(l => l.sec === s2 && l.label === i.label));
+      for (const l of nw.slice()) { let b = null, bs = 0; for (const i of miss) { const v = lsim(lnorm(i.label), lnorm(l.label)); if (v > bs) { bs = v; b = i } }
+        if (b && bs >= 0.45) { l.label = b.label; l.isNew = false; l.note = ""; miss.splice(miss.indexOf(b), 1); nw.splice(nw.indexOf(l), 1) } }
+      if (nw.length && nw.length === miss.length) nw.forEach((l, i) => { l.label = miss[i].label; l.isNew = false; l.note = "" }) }
+    /* a section whose read amounts already add up to its total: anything not read there is zero this check */
+    const zeroed = new Set(); for (const s2 of SECS) { if (obs[s2] == null) continue; const ls = lines.filter(l => l.sec === s2);
+      if (ls.some(l => !l.curRead) && Math.abs(r2(ls.filter(l => l.curRead).reduce((a, l) => a + l.cur, 0)) - obs[s2]) < 0.015) ls.filter(l => !l.curRead).forEach(l => { l.cur = 0; zeroed.add(l) }) }
+    for (const l of lines) { const pi = sameYear && prev.items.find(i => i.sec === l.sec && i.label === l.label), py = pi ? pi.ytd || 0 : 0;
+      if (zeroed.has(l) || (!consec && l.ytd != null)) { if (!l.curRead && !zeroed.has(l)) { l.status = "check"; l.note = "This check not read" } continue }
+      if (l.ytd == null) { l.ytd = r2(py + l.cur); l.status = "check"; l.note = "Year to date not read" }
+      else if (sameYear && Math.abs(r2(py + l.cur) - l.ytd) > 0.015) { if (!l.curRead && Math.abs(l.ytd - py) > 0.015) { l.cur = r2(l.ytd - py); l.status = "derived"; l.note = "This check worked out from year to date" } else if (!l.isNew) { l.status = "check"; l.note = "Doesn't match last stub plus this check" } } }
+    if (prev) for (const i of prev.items) if (!lines.some(l => l.sec === i.sec && l.label === i.label)) lines.push({ sec: i.sec, label: i.label, cur: 0, ytd: sameYear ? i.ytd || 0 : 0, status: "check", note: "Not found in the photo" });
+    lines.sort((p, q) => SECS.indexOf(p.sec) - SECS.indexOf(q.sec));
+    /* a line whose name wasn't read at all: an amount nobody claimed that makes the section total add up */
+    const usedY = new Set([...ytdA.values()]), usedC = new Set([...curA.values()]);
+    for (const s2 of SECS) { const ls = lines.filter(l => l.sec === s2), miss = ls.filter(l => l.note === "Not found in the photo"); if (miss.length !== 1) continue;
+      const ys = ls.filter(l => l.y != null).map(l => l.y); if (!ys.length) continue; const lo = Math.min(...ys) - pitch, hi = Math.max(...ys) + pitch * 1.5, l = miss[0];
+      if (obsY[s2] != null) { const sy = ls.reduce((a, q) => a + (q.ytd || 0), 0) - (l.ytd || 0), t = ytdT.find(t => !usedY.has(t) && t.y > lo && t.y < hi && Math.abs(r2(sy + t.cands[0]) - obsY[s2]) < 0.015);
+        if (t) { usedY.add(t); l.ytd = t.cands[0]; l.status = "derived"; l.note = "Name not read; amount fits the section total" } }
+      if (obs[s2] != null) { const sc = ls.reduce((a, q) => a + (q.cur || 0), 0) - (l.cur || 0), t = curT.find(t => !usedC.has(t) && t.y > lo && t.y < hi && Math.abs(r2(sc + t.cands[0]) - obs[s2]) < 0.015);
+        if (t && t.cands[0] !== 0) { usedC.add(t); l.cur = t.cands[0] } } }
+    const sections = {}, totals = {};
+    for (const s2 of SECS) { const ls = lines.filter(l => l.sec === s2); if (!ls.length) continue; const sumC = r2(ls.reduce((a, l) => a + (l.cur || 0), 0)), sumY = r2(ls.reduce((a, l) => a + (l.ytd || 0), 0));
+      const oc = obs[s2] != null ? obs[s2] : (ls.some(l => l.curRead) ? null : 0), oy = obsY[s2] != null ? obsY[s2] : null;
+      const cOk = oc == null ? null : Math.abs(oc - sumC) < 0.015, yOk = oy == null ? null : Math.abs(oy - sumY) < 0.015;
+      if (cOk || yOk) ls.forEach(l => { if (l.status === "check" && l.note !== "Not found in the photo") { l.status = "derived"; l.note = "Confirmed by the section total" } });
+      sections[s2] = { obsC: oc, obsY: oy, sumC, sumY, cur: cOk, ytd: yOk, pass: yOk === true || cOk === true || (yOk == null && cOk == null) }; totals[s2] = { cur: sumC, ytd: sumY } }
+    const S = s2 => totals[s2] ? totals[s2].cur : 0, netCalc = r2(S("earnings") - S("pretax") - S("posttax") - S("taxes"));
+    if (net != null && Math.abs(net - netCalc) < 0.015) lines.forEach(l => { if (l.status === "check" && !l.curRead && !l.cur && l.note !== "Not found in the photo") { l.status = "derived"; l.note = "Nothing this check (net pay adds up)" } });
+    const netO = { cur: net != null ? net : netCalc, ytd: netY != null ? netY : r2((sameYear && prev.net && prev.net.ytd || 0) + (net != null ? net : netCalc)) };
+    const stub = { payDate: head.payDate, period: head.period, kind: head.kind, payRate: prev && prev.payRate || null, filing: prev && prev.filing || null,
+      items: lines.map(l => ({ sec: l.sec, label: l.label, cur: l.cur || 0, ytd: l.ytd })), totals, net: netO, source: "photo" };
+    return { stub, lines, checks: { sections, netMatches: Math.abs(netO.cur - netCalc) < 0.015, unread: lines.filter(l => l.status === "check").length, consecutive: !!sameYear, rows: true },
+      head, template: prev ? prev.payDate : null, prevStub: prev };
+  }
+  const score = r => r && !r.error ? Object.values(r.checks.sections || {}).filter(x => x.ytd === true || x.cur === true).length * 10 + (r.checks.netMatches ? 15 : 0) - (r.checks.unread || 0) : -1e9;
+
+  /* Main entry: the row-by-row reading and the template-order reading both run; the one whose totals check out better wins. */
   function parse(words, text, tpl, curTpl, all) {
     if (!tpl) return { error: "Add at least one stub by paste or backup first, so the photo has a format to follow." };
     if (isAppFormat(text, words)) { const r = parseApp(words, text, tpl, all); if (!r.error || /Hr\s*\/\s*Unit|\bPreview\b/i.test(String(text))) return r }
+    let a = null; try { a = parseRows(words, text, tpl, curTpl, all) } catch (e) { a = null }
+    const b = parseSeq(words, text, tpl, curTpl);
+    return a && score(a) >= score(b) ? a : b }
+  function parseSeq(words, text, tpl, curTpl) {
+    if (!tpl) return { error: "Add at least one stub by paste or backup first, so the photo has a format to follow." };
     const head = headerInfo(text, tpl);
     let toks = words.map(moneyToken).filter(Boolean);
     const earnWord = words.find(w => /^Earnings$/i.test(String(w.text).trim()));
@@ -301,6 +417,6 @@
     return { stub, lines, checks, head, template: tpl.payDate };
   }
 
-  const api = { parse, moneyToken, findColumns, templateSeq, align, headerInfo, isAppFormat };
+  const api = { parse, parseRows, parseSeq, skewOf, moneyToken, findColumns, templateSeq, align, headerInfo, isAppFormat };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.PXR_OCR = api;
 })(typeof self !== "undefined" ? self : this);
