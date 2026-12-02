@@ -371,6 +371,7 @@ button.tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .chart svg{width:100%;height:auto;display:block;overflow:visible}
 .gl{stroke:var(--soft);stroke-width:1}
 .ax{fill:var(--muted);font-size:11px;font-family:var(--f-num)}
+.fl-lab{font-size:11.5px;font-family:var(--f-num);fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}.fl-lab .v{fill:var(--muted)}.fl-lab.mid{font-weight:700;font-size:12.5px}
 .race-old{stroke:var(--muted);opacity:.22;fill:none;stroke-width:1.4}.race-prev{stroke:var(--info);fill:none;stroke-width:2;opacity:.9}.race-cur{stroke:var(--accent);fill:none;stroke-width:3}.race-proj{stroke:var(--accent);fill:none;stroke-width:2;stroke-dasharray:5 5;opacity:.7}
 .race-lab{font-size:11px;font-family:var(--f-num);fill:var(--muted)}.race-lab.cur{fill:var(--accent);font-weight:700}.race-lab.prev{fill:var(--info)}
 .race-mk{stroke:var(--ink);stroke-width:1;stroke-dasharray:2 3;opacity:.6}.race-dot{fill:var(--accent)}.race-dot.prev{fill:var(--info)}
@@ -748,6 +749,13 @@ html:not(.rpt) .panel>.phead,html:not(.rpt) summary{cursor:pointer}
     <div class="bd-list" id="bdList"></div>
     <div class="er" id="erBlock"></div>
     <details class="sd" id="stubDetail" hidden><summary>Every line on this check</summary><div class="sd-meta" id="sdMeta"></div><button type="button" class="btn small" id="sdPdf" style="align-self:flex-start;margin:4px 0 8px">Save as PDF</button><div class="tbl-wrap"><table id="sdTbl"></table></div></details>
+  </section>
+
+  <section class="panel" data-k="flow">
+    <div class="panel-head"><h2>Where your money flows</h2>
+      <div class="seg" role="group" aria-label="Period" id="flowSeg"><button type="button" data-flow="check">Last check</button><button type="button" data-flow="year">This year</button><button type="button" data-flow="all">All years</button></div></div>
+    <div class="chart" id="flowChart"></div>
+    <p class="yd" id="flowD"></p>
   </section>
 
   <section class="panel" data-k="checks">

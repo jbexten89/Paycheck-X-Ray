@@ -116,7 +116,7 @@ let todayISO=isoOf(new Date());
 
 /* ---------- collapsible UI ---------- */
 const CHEV='<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const UI_DEFAULT={yoyBal:true,yearend:true,yoySave:true,ssben:true,retire:true,nextyr:true,sscap:true,bonusEst:true,whatif:true,yoyEarn:true,yoyPto:true,yoyObl:true,yoyRec:true,yoyComp:true,yoyTfd:true,yoyHour:true,yoyGross:true,yoyRate:true,yoyTax:true,yoy401:true,yoyHealth:true,yoyExtra:true,yoyTbl:true,cal:true,gross:true,checks:false,w2:false,tax:true,savings:true,keep:true,race:true,add:false,employer:false};
+const UI_DEFAULT={yoyBal:true,yearend:true,yoySave:true,ssben:true,retire:true,nextyr:true,sscap:true,bonusEst:true,whatif:true,yoyEarn:true,yoyPto:true,yoyObl:true,yoyRec:true,yoyComp:true,yoyTfd:true,yoyHour:true,yoyGross:true,yoyRate:true,yoyTax:true,yoy401:true,yoyHealth:true,yoyExtra:true,yoyTbl:true,cal:true,gross:true,checks:false,w2:false,tax:true,savings:true,keep:true,race:true,flow:true,add:false,employer:false};
 let ui={};try{ui=JSON.parse(localStorage.getItem("pxr.ui")||"{}")||{}}catch(e){ui={}}
 const isOpen=k=>k in ui?!!ui[k]:!!UI_DEFAULT[k];
 function setOpen(k,v){ui[k]=v;try{localStorage.setItem("pxr.ui",JSON.stringify(ui))}catch(e){}}
@@ -1783,7 +1783,7 @@ document.addEventListener("click",e=>{
   if(e.target.closest("#yoyView .tog")){setTimeout(renderYoy,0);return}
   const rb=e.target.closest("#yoyReal [data-real]");if(rb){state.real=rb.dataset.real==="1";setOpen("real",state.real);renderYoy();return}
 });
-const TAB_OF={race:"year",yoyEarn:"plan",keep:"taxes",tax:"taxes",w2:"taxes",side:"taxes",ohtax:"taxes",whatif:"plan",bonusEst:"plan",nextyr:"plan",retire:"plan",lastyr:"plan",ssben:"plan",sscap:"plan",add:"stubs"};
+const TAB_OF={flow:"year",race:"year",yoyEarn:"plan",keep:"taxes",tax:"taxes",w2:"taxes",side:"taxes",ohtax:"taxes",whatif:"plan",bonusEst:"plan",nextyr:"plan",retire:"plan",lastyr:"plan",ssben:"plan",sscap:"plan",add:"stubs"};
 const tabOf=el=>(el.dataset&&el.dataset.tab)||TAB_OF[el.dataset&&el.dataset.k]||"year";
 function setTab(t){if(t===state.tab){window.scrollTo({top:0,behavior:"smooth"});return}state.tab=t;state.view=t==="all"?"all":"year";setOpen("tab",t);render();window.scrollTo(0,0)}
 function setView(v){setTab(v==="all"?"all":"year")}
@@ -1793,7 +1793,7 @@ let rzT;window.addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout((
 
 /* ---------- main render ---------- */
 /* ---------- jump to sections ---------- */
-const JUMP_NAMES={home:"At a glance",side:"Side business",ohtax:"Ohio & local",race:"YTD race",keep:"Next dollar",changes:"What changed",lastyr:"Final year",yearend:"Year-end",cal:"Calendar",gross:"Where it went",checks:"Stub checks",w2:"W-2",tax:"Withholding",savings:"Savings",whatif:"What if",bonusEst:"Bonus",nextyr:"Next year",retire:"Retirement",ssben:"SS benefit",sscap:"SS cap",add:"Add stubs",
+const JUMP_NAMES={home:"At a glance",side:"Side business",ohtax:"Ohio & local",race:"YTD race",flow:"Money flow",keep:"Next dollar",changes:"What changed",lastyr:"Final year",yearend:"Year-end",cal:"Calendar",gross:"Where it went",checks:"Stub checks",w2:"W-2",tax:"Withholding",savings:"Savings",whatif:"What if",bonusEst:"Bonus",nextyr:"Next year",retire:"Retirement",ssben:"SS benefit",sscap:"SS cap",add:"Add stubs",
   yoyTop:"Summary",yoyRec:"Records",yoyGross:"Pay split",yoyComp:"Total comp",yoyRate:"Base pay",yoyTax:"Tax rates",yoyTfd:"Tax Freedom Day",yoyHour:"Per hour",yoyVcp:"Bonus",
   yoy401:"401(k)",yoySave:"Savings rate",yoyBal:"Balances",yoyHealth:"Health",yoyExtra:"Bonuses",yoyObl:"Loans & support",yoyPto:"Time off",yoyEarn:"SS record",yoyTbl:"Every year"};
 let jumpList=[];
@@ -2066,6 +2066,57 @@ function renderKeep(m,y){
   setSum("keep",`<strong>${pc(payR)}</strong> tax on your next dollar`);
   sec.hidden=false;
 }
+/* Where your money flows: gross pay (plus employer money) split into take-home, savings, taxes, benefits and other deductions */
+function renderFlow(m,y){
+  const sec=document.querySelector('section[data-k="flow"]');if(state.tab!=="year"||!m.latest){sec.hidden=true;return}
+  const P=["check","year","all"].includes(state.flowP)?state.flowP:"year";document.querySelectorAll("#flowSeg [data-flow]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.flow===P)));
+  const ck=state.mode==="cur"?(chosenCheck(m)||m.latest):m.latest,yrs=[...new Set(state.stubs.map(s=>+s.payDate.slice(0,4)))];
+  const V=p=>P==="check"?ck.items.filter(p).reduce((a,i)=>a+(+i.cur||0),0):P==="year"?m.val(p,"ytd"):yrs.reduce((a,yy)=>a+model(yy).val(p,"ytd"),0);
+  const gross=V(i=>i.sec==="earnings");if(!(gross>0)){sec.hidden=true;return}
+  const tx=[["Federal",V(isFed),"--c-fed"],["Social Security",V(isSS),"--c-fica"],["Medicare",V(isMedi),"--c-fica"],["Ohio",V(isOH),"--c-state"],["School district",V(isSD),"--c-state"],["City",V(isCityTax),"--c-state"]];
+  const txAll=V(i=>i.sec==="taxes");tx.push(["Other taxes",txAll-tx.reduce((a,x)=>a+x[1],0),"--c-state"]);
+  const hl=re=>V(i=>isHealthEE(i)&&re.test(i.label)),mdc=hl(/MED/i),den=hl(/DENT/i),vis=hl(/VIS/i);
+  const bn=[["Medical",mdc,"--c-health"],["Dental",den,"--c-health"],["Vision",vis,"--c-health"],["Other insurance",V(isHealthEE)-mdc-den-vis,"--c-health"],["Health FSA",V(isFSA),"--c-fsa"]];
+  const sv=[["Your 401(k)",V(isPreRet),"--c-k-you"],["Your Roth 401(k)",V(isRoth),"--c-k-roth"],["Your HSA",V(isHSA),"--c-er-hsa"]];
+  const erK=V(isErRet),erH=V(isHSAer),er=[["Employer 401(k)",erK,"--c-k-match"],["Employer HSA",erH,"--c-k-match"]];
+  const ded=V(i=>i.sec==="pretax"||i.sec==="posttax"),known=[...bn,...sv].reduce((a,x)=>a+x[1],0),loan=V(isLoan),chd=V(isChild);
+  const ot=[["401(k) loan",loan,"--c-loan"],["Child support",chd,"--c-child"],["Other deductions",ded-known-loan-chd,"--c-other"]];
+  const keep=a=>a.filter(x=>x[1]>0.5),take=gross-txAll-ded;
+  const mids=[["Take-home",[["Take-home",take,"--c-net"]],"--c-net",true],["Savings",keep(sv).concat(keep(er)),"--c-ret"],["Taxes",keep(tx),"--c-fed"],["Benefits",keep(bn),"--c-health"],["Other",keep(ot),"--c-other"]]
+    .map(([n,ch,c,leaf])=>({n,ch,c,leaf,v:ch.reduce((a,x)=>a+x[1],0)})).filter(x=>x.v>0.5);
+  const ERT=keep(er).reduce((a,x)=>a+x[1],0),lefts=[{n:P==="check"?"Gross pay":"Gross pay",v:gross,c:"--c-gross"}].concat(ERT>0.5?[{n:"From your employer",v:ERT,c:"--c-k-match"}]:[]);
+  const el=$("flowChart"),W=Math.max(320,Math.round(el.clientWidth||640)),nw=10,x0=2,x1=Math.round(W*(W<520?0.3:0.36)),x2=Math.round(W*(W<520?0.5:0.6)),gap=8;
+  const totL=lefts.reduce((a,x)=>a+x.v,0),HB=Math.max(300,Math.min(460,W*0.8)),k=(HB-gap*4)/totL;
+  /* right column: each item gets at least a label's height */
+  const rights=[];mids.forEach(mm=>{if(!mm.leaf)mm.ch.forEach(([n,v,c])=>rights.push({n,v,c,mid:mm}))});
+  let yR=0;rights.forEach(r=>{r.h=Math.max(1.5,r.v*k);const slot=Math.max(r.h,14);r.y=yR+(slot-r.h)/2;r.ly=yR+slot/2;yR+=slot+3});
+  let yM=0;mids.forEach(mm=>{mm.h=mm.v*k;mm.y=yM;yM+=Math.max(mm.h,16)+gap});
+  /* line the middle column up with its children on the right when the right side is taller */
+  mids.forEach(mm=>{if(mm.leaf)return;const rs=rights.filter(r=>r.mid===mm);if(!rs.length)return;const c=(rs[0].y+rs[rs.length-1].y+rs[rs.length-1].h)/2;mm.y=Math.max(mm.y,c-mm.h/2)});
+  for(let i=1;i<mids.length;i++){const p=mids[i-1];mids[i].y=Math.max(mids[i].y,p.y+Math.max(p.h,16)+gap)}
+  let yL=0;lefts.forEach(l=>{l.h=l.v*k;l.y=yL;yL+=l.h+gap*3});
+  const H=Math.ceil(Math.max(yR,...mids.map(mm=>mm.y+mm.h),yL))+6;
+  const band=(xa,ya,ha,xb,yb,hb,c,o)=>{const mx=(xa+xb)/2;return`<path d="M${xa} ${ya}C${mx} ${ya} ${mx} ${yb} ${xb} ${yb}L${xb} ${yb+hb}C${mx} ${yb+hb} ${mx} ${ya+ha} ${xa} ${ya+ha}Z" fill="var(${c})" opacity="${o}"/>`};
+  let g="";
+  /* left → middle: gross fills every middle node except the employer's share of savings, which comes from the employer node */
+  let gy=lefts[0].y;mids.forEach(mm=>{const fromG=mm.n==="Savings"?mm.v-ERT:mm.v;if(fromG<=0.5)return;const h=fromG*k;g+=band(x0+nw,gy,h,x1,mm.y,h,mm.c,.32);gy+=h});
+  if(lefts[1]){const sv2=mids.find(mm=>mm.n==="Savings");if(sv2){const h=ERT*k;g+=band(x0+nw,lefts[1].y,h,x1,sv2.y+sv2.h-h,h,"--c-k-match",.4)}}
+  /* middle → right */
+  mids.forEach(mm=>{if(mm.leaf)return;let my=mm.y;rights.filter(r=>r.mid===mm).forEach(r=>{const h=r.v*k;g+=band(x1+nw,my,h,x2,r.y,r.h,r.c,.3);my+=h})});
+  const rect=(x,yy,h,c)=>`<rect x="${x}" y="${yy.toFixed(1)}" width="${nw}" height="${Math.max(1.5,h).toFixed(1)}" rx="2" fill="var(${c})"/>`;
+  lefts.forEach(l=>g+=rect(x0,l.y,l.h,l.c));mids.forEach(mm=>g+=rect(x1,mm.y,mm.h,mm.c));rights.forEach(r=>g+=rect(x2,r.y,r.h,r.c));
+  const pc=v=>(v/gross*100).toFixed(v/gross<0.1?1:0)+"%",amt=v=>W<480?kfmt(v):fmt0(v);
+  rights.forEach(r=>g+=`<text class="fl-lab" x="${x2+nw+5}" y="${(r.ly+4).toFixed(1)}">${esc(r.n)} <tspan class="v">${amt(r.v)} · ${pc(r.v)}</tspan></text>`);
+  mids.forEach(mm=>{const cy=mm.y+Math.max(mm.h,16)/2,lx=x1+nw+5;g+=mm.leaf?`<text class="fl-lab mid" x="${lx}" y="${(cy-12).toFixed(1)}">${mm.n}</text><text class="fl-lab" x="${lx}" y="${(cy+3).toFixed(1)}"><tspan class="v">${amt(mm.v)}</tspan></text><text class="fl-lab" x="${lx}" y="${(cy+18).toFixed(1)}"><tspan class="v">${pc(mm.v)}</tspan></text>`
+    :`<text class="fl-lab mid" x="${lx}" y="${(cy+4).toFixed(1)}">${mm.n}</text>`});
+  lefts.forEach(l=>{const cy=l.y+l.h/2;g+=`<text class="fl-lab mid" x="${x0+nw+5}" y="${(cy-3).toFixed(1)}">${l.n==="Gross pay"?"Gross":"Employer"}</text><text class="fl-lab" x="${x0+nw+5}" y="${(cy+12).toFixed(1)}"><tspan class="v">${amt(l.v)}</tspan></text>`});
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Where your gross pay goes: ${mids.map(mm=>`${mm.n} ${fmt0(mm.v)}`).join(", ")}">${g}</svg>`;
+  const when=P==="check"?`your ${nice(ck.payDate)}${isExtra(ck)?" extra":""} check`:P==="year"?`${y} so far`:`${Math.min(...yrs)}–${Math.max(...yrs)}, every stub loaded`;
+  $("flowD").textContent=`For ${when}. Percents are of gross pay. ${ERT>0.5?`Your employer's ${fmt0(ERT)} goes straight into your savings on top of your pay. `:""}Taxable benefits like group life insurance are left out, since they aren't cash.`;
+  setSum("flow",`<strong>${pc(take)}</strong> to take-home · <strong>${pc(mids.find(x=>x.n==="Taxes")?.v||0)}</strong> to taxes`);
+  sec.hidden=false;
+}
+$("flowSeg").addEventListener("click",e=>{const b=e.target.closest("[data-flow]");if(!b)return;state.flowP=b.dataset.flow;const y=state.year;renderFlow(model(y),y)});
 /* Year-to-date race: each year's running total, check by check, on the same Jan–Dec axis */
 function renderRace(m,y){
   const sec=document.querySelector('section[data-k="race"]');if(state.tab!=="year"||!m.latest){sec.hidden=true;return}
@@ -2284,7 +2335,7 @@ function renderMain(){
   if(tab==="stubs")return;
   $("age").value=ageFor(y)||"";["otherInc","estPaid"].forEach(k=>{const el=$(k);if(document.activeElement!==el)el.value=taxIn(y)[k]});$("seShow").textContent=fmt0(+taxIn(y).seProfit||0);
   let ma=m;if(state.mode==="cur"){const ck=chosenCheck(m);if(ck&&ck!==m.latest)ma=model(y,ck)}
-  renderCalendar(m,y);renderBreakdown(m);renderChecks(m,y,state.mode==="cur"?chosenCheck(m):null);renderW2(ma,y);renderTax(ma);renderSide(ma,y);renderOhio(ma,y);renderKeep(ma,y);renderMeters(ma);renderWhatIf(ma,y);renderBonusEst(ma,y);renderYearEnd(m,y);renderChanges(m,y);renderHome(m,y);renderRace(m,y);
+  renderCalendar(m,y);renderBreakdown(m);renderChecks(m,y,state.mode==="cur"?chosenCheck(m):null);renderW2(ma,y);renderTax(ma);renderSide(ma,y);renderOhio(ma,y);renderKeep(ma,y);renderMeters(ma);renderWhatIf(ma,y);renderBonusEst(ma,y);renderYearEnd(m,y);renderChanges(m,y);renderHome(m,y);renderRace(m,y);renderFlow(m,y);
   {const ny=nextYear();$("nyBox").innerHTML=ny;const sec=document.querySelector('section[data-k="nextyr"]');if(!ny)sec.hidden=true;else{const t=sec.querySelector(".tog span");if(t)t.textContent=`Next year, ${y+1}`}}
   if(tab!=="year"&&tab!=="taxes")$("chkBar").hidden=true;
   renderRetire();renderLastYr();renderSsBen();renderSsRec();
