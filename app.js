@@ -1482,8 +1482,14 @@ $("tlSeg").addEventListener("click",e=>{const b=e.target.closest("[data-tl]");if
 function tlShow(sel){const o=$("tlChart")._tl;if(!o||!sel)return;state.tlSel=skey(sel);const{all,regs,X,Y,val,E,mk,T,ph}=o;
   const x=X(sel).toFixed(1),gEl=$("tlSelG");if(gEl)gEl.innerHTML=`<line x1="${x}" x2="${x}" y1="${T}" y2="${T+ph+12}" class="tl-mk" style="opacity:.8"/><circle class="tl-sel" cx="${x}" cy="${Y(val(sel)).toFixed(1)}" r="6"/>`;
   const i=all.indexOf(sel),notes=mk.filter(m=>m.d===sel.payDate).map(m=>m.txt),regPrev=regs.filter(s=>s.payDate<sel.payDate).pop();
-  $("tlD").innerHTML=`<span class="tl-nav"><button type="button" class="btn ghost small" data-tlyear="-1" aria-label="Back a year"${i<=0?" disabled":""}>«</button><button type="button" class="btn ghost small" data-tlstep="-1" aria-label="Previous check"${i<=0?" disabled":""}>‹</button><button type="button" class="btn ghost small" data-tlstep="1" aria-label="Next check"${i>=all.length-1?" disabled":""}>›</button><button type="button" class="btn ghost small" data-tlyear="1" aria-label="Ahead a year"${i>=all.length-1?" disabled":""}>»</button><span class="muted">${i+1} of ${all.length}</span></span><br>`+
-    `<b>${nice(sel.payDate)}, ${sel.payDate.slice(0,4)}</b>${isExtra(sel)?" · extra check":""} · Take-home ${fmt(sel.net?sel.net.cur:0)} · Gross ${fmt(E(sel))}`+(regPrev&&!isExtra(sel)?` · ${val(sel)>=val(regPrev)?"+":"−"}${fmt(Math.abs(val(sel)-val(regPrev)))} vs the check before`:"")+(notes.length?` · ${notes.map(esc).join(" · ")}`:"")+` <button type="button" class="linkbtn" data-open="${sel.payDate.slice(0,4)}" data-key="${skey(sel)}">Open this check</button>`}
+  /* fixed layout: same lines every time, so nothing below moves while you drag */
+  const D=$("tlD");if(!D.querySelector(".tl-info"))D.innerHTML=`<div class="tl-nav"><button type="button" class="btn ghost small" data-tlyear="-1" aria-label="Back a year">«</button><button type="button" class="btn ghost small" data-tlstep="-1" aria-label="Previous check">‹</button><button type="button" class="btn ghost small" data-tlstep="1" aria-label="Next check">›</button><button type="button" class="btn ghost small" data-tlyear="1" aria-label="Ahead a year">»</button><span class="muted tl-n"></span><button type="button" class="linkbtn tl-open">Open</button></div>
+    <div class="tl-info" aria-live="polite"><div class="tl-l1"></div><div class="tl-l2"></div><div class="tl-l3 muted"></div></div>`;
+  D.querySelectorAll('[data-tlyear="-1"],[data-tlstep="-1"]').forEach(b=>b.disabled=i<=0);D.querySelectorAll('[data-tlyear="1"],[data-tlstep="1"]').forEach(b=>b.disabled=i>=all.length-1);
+  D.querySelector(".tl-n").textContent=`${i+1} of ${all.length}`;const op=D.querySelector(".tl-open");op.dataset.open=sel.payDate.slice(0,4);op.dataset.key=skey(sel);
+  D.querySelector(".tl-l1").innerHTML=`<b>${nice(sel.payDate)}, ${sel.payDate.slice(0,4)}</b>${isExtra(sel)?" · extra check":""}`;
+  D.querySelector(".tl-l2").textContent=`Take-home ${fmt(sel.net?sel.net.cur:0)} · Gross ${fmt(E(sel))}`;
+  D.querySelector(".tl-l3").textContent=[regPrev&&!isExtra(sel)?`${val(sel)>=val(regPrev)?"+":"−"}${fmt(Math.abs(val(sel)-val(regPrev)))} vs the check before`:"",...notes].filter(Boolean).join(" · ")||" "}
 function tlYear(d){const o=$("tlChart")._tl;if(!o)return;const cur=o.all.find(s=>skey(s)===state.tlSel)||o.all[o.all.length-1],t=addDays(cur.payDate,d*365);
   const j=d<0?[...o.all].reverse().find(s=>s.payDate<=t)||o.all[0]:o.all.find(s=>s.payDate>=t)||o.all[o.all.length-1];tlShow(j)}
 function tlStep(d){const o=$("tlChart")._tl;if(!o)return;const i=o.all.findIndex(s=>skey(s)===state.tlSel);const j=Math.max(0,Math.min(o.all.length-1,(i<0?o.all.length-1:i)+d));tlShow(o.all[j])}
@@ -1491,7 +1497,9 @@ function tlStep(d){const o=$("tlChart")._tl;if(!o)return;const i=o.all.findIndex
   const pick=e=>{const o=el._tl,r=$("tlHit");if(!o||!r)return;const svg=r.ownerSVGElement,bb=svg.getBoundingClientRect(),vb=svg.viewBox.baseVal,x=(e.clientX-bb.left)*vb.width/bb.width;
     let best=null,bd=1e9;for(const s of o.all){const d=Math.abs(o.X(s)-x);if(d<bd){bd=d;best=s}}if(best&&skey(best)!==state.tlSel)tlShow(best)};
   el.addEventListener("pointerdown",e=>{if(!e.target.closest("#tlHit"))return;drag=true;try{e.target.setPointerCapture(e.pointerId)}catch(_){}pick(e)});
-  el.addEventListener("pointermove",e=>{if(drag)pick(e)});
+  let raf=0,last=null;el.addEventListener("pointermove",e=>{if(!drag)return;last=e;if(!raf)raf=requestAnimationFrame(()=>{raf=0;if(last)pick(last)})});
+  /* once a sideways drag has started, keep the page from scrolling under your finger */
+  el.addEventListener("touchmove",e=>{if(drag&&e.cancelable)e.preventDefault()},{passive:false});
   ["pointerup","pointercancel","lostpointercapture"].forEach(t=>el.addEventListener(t,()=>{drag=false}));
   el.tabIndex=0;el.setAttribute("aria-label","Paycheck timeline. Use the left and right arrow keys to step through checks.");
   el.addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){tlStep(e.key==="ArrowLeft"?-1:1);e.preventDefault();e.stopPropagation()}});
