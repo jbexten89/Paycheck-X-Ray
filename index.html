@@ -371,6 +371,9 @@ button.tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .chart svg{width:100%;height:auto;display:block;overflow:visible}
 .gl{stroke:var(--soft);stroke-width:1}
 .ax{fill:var(--muted);font-size:11px;font-family:var(--f-num)}
+.race-old{stroke:var(--muted);opacity:.22;fill:none;stroke-width:1.4}.race-prev{stroke:var(--info);fill:none;stroke-width:2;opacity:.9}.race-cur{stroke:var(--accent);fill:none;stroke-width:3}.race-proj{stroke:var(--accent);fill:none;stroke-width:2;stroke-dasharray:5 5;opacity:.7}
+.race-lab{font-size:11px;font-family:var(--f-num);fill:var(--muted)}.race-lab.cur{fill:var(--accent);font-weight:700}.race-lab.prev{fill:var(--info)}
+.race-mk{stroke:var(--ink);stroke-width:1;stroke-dasharray:2 3;opacity:.6}.race-dot{fill:var(--accent)}.race-dot.prev{fill:var(--info)}
 .ax.on{fill:var(--ink);font-weight:800}
 .mk{stroke:var(--amber);stroke-width:2.2;stroke-linecap:round}
 .col{cursor:pointer}.col .hit{fill:transparent}
@@ -696,6 +699,15 @@ html:not(.rpt) .panel>.phead,html:not(.rpt) summary{cursor:pointer}
   <section class="panel" data-k="changes" hidden>
     <div class="panel-head"><h2>What changed</h2><span class="muted" id="chgFor"></span></div>
     <ul class="chglist" id="chgList"></ul>
+  </section>
+
+  <section class="panel" data-k="race">
+    <div class="panel-head"><h2>Year-to-date race</h2>
+      <div class="seg" role="group" aria-label="Measure" id="raceSeg"><button type="button" data-race="net" aria-pressed="true">Take-home</button><button type="button" data-race="gross" aria-pressed="false">Gross</button></div></div>
+    <div class="statline" id="raceStats"></div>
+    <div class="chart" id="raceChart"></div>
+    <div class="legend-row" id="raceLeg"></div>
+    <p class="yd" id="raceD"></p>
   </section>
 
   <section class="panel yecard" data-k="yearend" hidden>

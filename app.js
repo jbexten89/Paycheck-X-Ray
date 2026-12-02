@@ -116,7 +116,7 @@ let todayISO=isoOf(new Date());
 
 /* ---------- collapsible UI ---------- */
 const CHEV='<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const UI_DEFAULT={yoyBal:true,yearend:true,yoySave:true,ssben:true,retire:true,nextyr:true,sscap:true,bonusEst:true,whatif:true,yoyEarn:true,yoyPto:true,yoyObl:true,yoyRec:true,yoyComp:true,yoyTfd:true,yoyHour:true,yoyGross:true,yoyRate:true,yoyTax:true,yoy401:true,yoyHealth:true,yoyExtra:true,yoyTbl:true,cal:true,gross:true,checks:false,w2:false,tax:true,savings:true,keep:true,add:false,employer:false};
+const UI_DEFAULT={yoyBal:true,yearend:true,yoySave:true,ssben:true,retire:true,nextyr:true,sscap:true,bonusEst:true,whatif:true,yoyEarn:true,yoyPto:true,yoyObl:true,yoyRec:true,yoyComp:true,yoyTfd:true,yoyHour:true,yoyGross:true,yoyRate:true,yoyTax:true,yoy401:true,yoyHealth:true,yoyExtra:true,yoyTbl:true,cal:true,gross:true,checks:false,w2:false,tax:true,savings:true,keep:true,race:true,add:false,employer:false};
 let ui={};try{ui=JSON.parse(localStorage.getItem("pxr.ui")||"{}")||{}}catch(e){ui={}}
 const isOpen=k=>k in ui?!!ui[k]:!!UI_DEFAULT[k];
 function setOpen(k,v){ui[k]=v;try{localStorage.setItem("pxr.ui",JSON.stringify(ui))}catch(e){}}
@@ -1783,7 +1783,7 @@ document.addEventListener("click",e=>{
   if(e.target.closest("#yoyView .tog")){setTimeout(renderYoy,0);return}
   const rb=e.target.closest("#yoyReal [data-real]");if(rb){state.real=rb.dataset.real==="1";setOpen("real",state.real);renderYoy();return}
 });
-const TAB_OF={yoyEarn:"plan",keep:"taxes",tax:"taxes",w2:"taxes",side:"taxes",ohtax:"taxes",whatif:"plan",bonusEst:"plan",nextyr:"plan",retire:"plan",lastyr:"plan",ssben:"plan",sscap:"plan",add:"stubs"};
+const TAB_OF={race:"year",yoyEarn:"plan",keep:"taxes",tax:"taxes",w2:"taxes",side:"taxes",ohtax:"taxes",whatif:"plan",bonusEst:"plan",nextyr:"plan",retire:"plan",lastyr:"plan",ssben:"plan",sscap:"plan",add:"stubs"};
 const tabOf=el=>(el.dataset&&el.dataset.tab)||TAB_OF[el.dataset&&el.dataset.k]||"year";
 function setTab(t){if(t===state.tab){window.scrollTo({top:0,behavior:"smooth"});return}state.tab=t;state.view=t==="all"?"all":"year";setOpen("tab",t);render();window.scrollTo(0,0)}
 function setView(v){setTab(v==="all"?"all":"year")}
@@ -1793,7 +1793,7 @@ let rzT;window.addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout((
 
 /* ---------- main render ---------- */
 /* ---------- jump to sections ---------- */
-const JUMP_NAMES={home:"At a glance",side:"Side business",ohtax:"Ohio & local",keep:"Next dollar",changes:"What changed",lastyr:"Final year",yearend:"Year-end",cal:"Calendar",gross:"Where it went",checks:"Stub checks",w2:"W-2",tax:"Withholding",savings:"Savings",whatif:"What if",bonusEst:"Bonus",nextyr:"Next year",retire:"Retirement",ssben:"SS benefit",sscap:"SS cap",add:"Add stubs",
+const JUMP_NAMES={home:"At a glance",side:"Side business",ohtax:"Ohio & local",race:"YTD race",keep:"Next dollar",changes:"What changed",lastyr:"Final year",yearend:"Year-end",cal:"Calendar",gross:"Where it went",checks:"Stub checks",w2:"W-2",tax:"Withholding",savings:"Savings",whatif:"What if",bonusEst:"Bonus",nextyr:"Next year",retire:"Retirement",ssben:"SS benefit",sscap:"SS cap",add:"Add stubs",
   yoyTop:"Summary",yoyRec:"Records",yoyGross:"Pay split",yoyComp:"Total comp",yoyRate:"Base pay",yoyTax:"Tax rates",yoyTfd:"Tax Freedom Day",yoyHour:"Per hour",yoyVcp:"Bonus",
   yoy401:"401(k)",yoySave:"Savings rate",yoyBal:"Balances",yoyHealth:"Health",yoyExtra:"Bonuses",yoyObl:"Loans & support",yoyPto:"Time off",yoyEarn:"SS record",yoyTbl:"Every year"};
 let jumpList=[];
@@ -2066,6 +2066,52 @@ function renderKeep(m,y){
   setSum("keep",`<strong>${pc(payR)}</strong> tax on your next dollar`);
   sec.hidden=false;
 }
+/* Year-to-date race: each year's running total, check by check, on the same Jan–Dec axis */
+function renderRace(m,y){
+  const sec=document.querySelector('section[data-k="race"]');if(state.tab!=="year"||!m.latest){sec.hidden=true;return}
+  const key=state.raceKey==="gross"?"gross":"net",val=s=>key==="net"?(s.net?+s.net.cur||0:0):s.items.filter(i=>i.sec==="earnings").reduce((a,i)=>a+(+i.cur||0),0);
+  document.querySelectorAll("#raceSeg [data-race]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.race===key)));
+  const doy=iso=>{const d=dObj(iso);return(d-new Date(d.getFullYear(),0,1))/864e5};
+  const years=[...new Set(state.stubs.map(s=>+s.payDate.slice(0,4)))].filter(v=>v<=y).sort((a,b)=>a-b);
+  const lines=years.map(yr=>{let c=0;const pts=[[0,0]];sortStubs(state.stubs.filter(s=>s.payDate.startsWith(yr+""))).forEach(s=>{c+=val(s);pts.push([doy(s.payDate),c])});return{yr,pts,tot:c}}).filter(l=>l.pts.length>1);
+  const cur=lines.find(l=>l.yr===y);if(!cur){sec.hidden=true;return}
+  const prev=lines.find(l=>l.yr===y-1);
+  /* the rest of this year, if the same check keeps coming */
+  let proj=null;if(m.remaining&&m.reg){const per=key==="net"?(m.reg.net?m.reg.net.cur:0):m.reg.items.filter(i=>i.sec==="earnings").reduce((a,i)=>a+i.cur,0);let c=cur.tot;proj=[[cur.pts[cur.pts.length-1][0],c]];
+    m.pds.filter(d=>d>m.latest.payDate).forEach(d=>{c+=per;proj.push([doy(d),c])});proj.push([365,c])}
+  const el=$("raceChart"),W=Math.max(280,Math.round(el.clientWidth||640)),H=230,L=46,R=40,T=10,B=22,pw=W-L-R,ph=H-T-B;
+  const hi=Math.max(...lines.map(l=>l.tot),proj?proj[proj.length-1][1]:0),st=niceStep(hi/4),mx=Math.ceil(hi/st)*st||st;
+  const X=d=>L+d/365*pw,Yv=v=>T+ph-v/mx*ph;
+  const path=pts=>pts.map((p,i)=>`${i?"H"+X(p[0]).toFixed(1)+"V":"M"+X(p[0]).toFixed(1)+" "}${Yv(p[1]).toFixed(1)}`).join("");
+  let g="";for(let k=0;k<=Math.round(mx/st);k++){const v=st*k,yy=Yv(v).toFixed(1);g+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" class="gl"/><text x="${L-6}" y="${(+yy+4).toFixed(1)}" class="ax" text-anchor="end">${kfmt(v)}</text>`}
+  const MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  MN.forEach((n,i)=>{if(W<520&&i%2)return;const d=doy(`2025-${String(i+1).padStart(2,"0")}-01`);g+=`<text x="${X(d+15).toFixed(1)}" y="${H-5}" class="ax" text-anchor="middle">${n}</text>`});
+  lines.filter(l=>l!==cur&&l!==prev).forEach(l=>{g+=`<path d="${path(l.pts)}H${X(365).toFixed(1)}" class="race-old"/>`});
+  if(prev)g+=`<path d="${path(prev.pts)}H${X(365).toFixed(1)}" class="race-prev"/>`;
+  if(proj)g+=`<path d="${path(proj)}" class="race-proj"/>`;
+  g+=`<path d="${path(cur.pts)}" class="race-cur"/>`;
+  /* end labels, nudged apart */
+  const labs=[cur,prev].filter(Boolean).map(l=>({l,y:Yv(l===cur&&proj?proj[proj.length-1][1]:l.tot)}));if(labs.length===2&&Math.abs(labs[0].y-labs[1].y)<13){const up=labs[0].y<labs[1].y?0:1;labs[up].y-=7;labs[1-up].y+=7}
+  labs.forEach(o=>{g+=`<text x="${X(365)+4}" y="${(o.y+4).toFixed(1)}" class="race-lab ${o.l===cur?"cur":"prev"}">${o.l.yr}</text>`});
+  /* marker at today's date (or the selected date), with both years' running totals */
+  const lastD=cur.pts[cur.pts.length-1][0],at=(l,d)=>{let v=0;for(const p of l.pts){if(p[0]<=d+0.01)v=p[1];else break}return v};
+  const mk=state.raceAt&&state.raceAt.y===y?state.raceAt.d:(m.remaining?lastD:365);
+  g+=`<line x1="${X(mk).toFixed(1)}" x2="${X(mk).toFixed(1)}" y1="${T}" y2="${T+ph}" class="race-mk"/><circle cx="${X(mk).toFixed(1)}" cy="${Yv(at(cur,mk)).toFixed(1)}" r="4" class="race-dot"/>`+(prev?`<circle cx="${X(mk).toFixed(1)}" cy="${Yv(at(prev,mk)).toFixed(1)}" r="3.5" class="race-dot prev"/>`:"");
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Running ${key==="net"?"take-home":"gross"} pay by date, ${y} against earlier years">${g}<rect x="${L}" y="${T}" width="${pw}" height="${ph}" fill="transparent" id="raceHit" style="cursor:crosshair"/></svg>`;
+  const lbl=d=>{const dt=new Date(2025,0,1+Math.round(d));return MN[dt.getMonth()]+" "+dt.getDate()};
+  const word=key==="net"?"take-home":"gross pay";
+  const a=at(cur,mk),b=prev?at(prev,mk):null,rank=lines.map(l=>({yr:l.yr,v:at(l,mk)})).sort((p,q)=>q.v-p.v),pos=rank.findIndex(r=>r.yr===y)+1;
+  $("raceStats").innerHTML=`<div class="stat"><small>${y} ${word} by ${lbl(mk)}</small><b>${fmt0(a)}</b><small>${pos===1?"Best of":`#${pos} of`} ${lines.length} years at this date</small></div>`+
+    (prev?`<div class="stat"><small>vs ${y-1} on the same date</small><b class="${a>=b?"up":"down"}">${a>=b?"+":"−"}${fmt0(Math.abs(a-b)).replace("$","$")}</b><small>${b>0?`${a>=b?"+":"−"}${Math.abs((a/b-1)*100).toFixed(1)}% · ${y-1}: ${fmt0(b)}`:""}</small></div>`:"")+
+    (proj?`<div class="stat"><small>On pace for</small><b>${fmt0(proj[proj.length-1][1])}</b><small>by Dec 31 if checks stay the same${prev?` · ${y-1} ended at ${fmt0(prev.tot)}`:""}</small></div>`:"");
+  $("raceLeg").innerHTML=`<span><i class="sw" style="background:var(--accent)"></i>${y}</span>${proj?`<span><i class="sw" style="background:transparent;border-top:2px dashed var(--accent);height:0;margin-top:6px"></i>Rest of ${y}</span>`:""}${prev?`<span><i class="sw" style="background:var(--info)"></i>${y-1}</span>`:""}${lines.length>2?`<span><i class="sw" style="background:var(--muted);opacity:.35"></i>Earlier years</span>`:""}`;
+  $("raceD").textContent=`Each step is a check; bonus checks are the big jumps. Tap the chart to compare any date.`;
+  setSum("race",prev?`${a>=b?"Ahead of":"Behind"} ${y-1} by <strong>${fmt0(Math.abs(a-b))}</strong>`:`<strong>${fmt0(a)}</strong> so far`);
+  sec.hidden=false;
+}
+$("raceSeg").addEventListener("click",e=>{const b=e.target.closest("[data-race]");if(!b)return;state.raceKey=b.dataset.race;render()});
+$("raceChart").addEventListener("click",e=>{const r=e.target.closest("#raceHit");if(!r)return;const svg=r.ownerSVGElement,bb=svg.getBoundingClientRect(),vb=svg.viewBox.baseVal,x=(e.clientX-bb.left)*vb.width/bb.width;
+  const L=46,R=40,pw=vb.width-L-R,d=Math.max(0,Math.min(365,(x-L)/pw*365));const y=state.year;state.raceAt={y,d};renderRace(model(y),y)});
 function renderOhio(m,y){
   const sec=document.querySelector('section[data-k="ohtax"]');if(state.tab!=="taxes"||!m.latest){sec.hidden=true;return}
   /* rates are set from a year forward (people move); "paid" is for one year only */
@@ -2238,7 +2284,7 @@ function renderMain(){
   if(tab==="stubs")return;
   $("age").value=ageFor(y)||"";["otherInc","estPaid"].forEach(k=>{const el=$(k);if(document.activeElement!==el)el.value=taxIn(y)[k]});$("seShow").textContent=fmt0(+taxIn(y).seProfit||0);
   let ma=m;if(state.mode==="cur"){const ck=chosenCheck(m);if(ck&&ck!==m.latest)ma=model(y,ck)}
-  renderCalendar(m,y);renderBreakdown(m);renderChecks(m,y,state.mode==="cur"?chosenCheck(m):null);renderW2(ma,y);renderTax(ma);renderSide(ma,y);renderOhio(ma,y);renderKeep(ma,y);renderMeters(ma);renderWhatIf(ma,y);renderBonusEst(ma,y);renderYearEnd(m,y);renderChanges(m,y);renderHome(m,y);
+  renderCalendar(m,y);renderBreakdown(m);renderChecks(m,y,state.mode==="cur"?chosenCheck(m):null);renderW2(ma,y);renderTax(ma);renderSide(ma,y);renderOhio(ma,y);renderKeep(ma,y);renderMeters(ma);renderWhatIf(ma,y);renderBonusEst(ma,y);renderYearEnd(m,y);renderChanges(m,y);renderHome(m,y);renderRace(m,y);
   {const ny=nextYear();$("nyBox").innerHTML=ny;const sec=document.querySelector('section[data-k="nextyr"]');if(!ny)sec.hidden=true;else{const t=sec.querySelector(".tog span");if(t)t.textContent=`Next year, ${y+1}`}}
   if(tab!=="year"&&tab!=="taxes")$("chkBar").hidden=true;
   renderRetire();renderLastYr();renderSsBen();renderSsRec();
