@@ -2031,6 +2031,25 @@ const isOH=i=>isStateLocal(i)&&/^OH\b|OHIO/i.test(i.label),isSD=i=>isStateLocal(
 function locFor(y,m){const LY=(state.settings.loc||{}).y||{},at=k=>{const ys=Object.keys(LY).map(Number).filter(x=>x<=y&&LY[x]&&LY[x][k]!=null).sort((a,b)=>b-a);return ys.length?LY[ys[0]][k]:null};
   const box1=m?m.val(i=>i.sec==="earnings"||i.sec==="taxable","proj")-m.val(i=>i.sec==="pretax","proj"):0,sdW=m?m.val(isSD,"proj"):0,inf=sdW>0&&box1>0?Math.round(sdW/box1*400)/4:null;
   return{sdRate:at("sdRate")!=null?+at("sdRate"):inf,sdBase:at("sdBase")==="earned"?"earned":"trad",cityRate:at("cityRate")!=null?+at("cityRate"):null,cityCredit:+at("cityCredit")||0}}
+/* Bracket fill: your income stacked into the standard deduction and each federal bracket, with the room left in the top one */
+function bracketFill(L,tx,TC){
+  const std=(L.std||0)+(L.exempt||0),bi=L.br.findIndex(([hi])=>tx<hi);if(bi<0)return"";
+  const segs=[{r:0,lo:0,hi:std,lab:"Standard deduction"}];let lo=0;
+  for(let i=0;i<=bi;i++){const[hi,r]=L.br[i];segs.push({r,lo:std+lo,hi:std+hi,fill:Math.min(hi,tx)-lo,size:hi-lo,cur:i===bi});lo=hi}
+  segs[0].fill=std;segs[0].size=std;
+  const end=segs[segs.length-1].hi,W=1000,pct=v=>v/end*W;
+  const PAL={0:"#3CC79A",.1:"#BFDDFF",.12:"#8EC5FF",.15:"#8EC5FF",.22:"#5FA8F5",.24:"#2F8CFF",.25:"#2F8CFF",.28:"#1F6FD6",.32:"#1F6FD6",.33:"#1A5DB5",.35:"#1A5DB5",.37:"#164C94",.396:"#164C94"},col=r=>PAL[r]||"#2F8CFF";let g="",x=0;
+  segs.forEach(sg=>{const w=pct(sg.size),f=pct(sg.fill);
+    g+=`<rect x="${x.toFixed(1)}" y="0" width="${Math.max(0,f).toFixed(1)}" height="34" fill="${col(sg.r)}"/>`;
+    if(f<w)g+=`<rect x="${(x+f).toFixed(1)}" y="0" width="${(w-f).toFixed(1)}" height="34" fill="${col(sg.r)}" opacity=".16"/>`;
+    g+=`<line x1="${(x+w).toFixed(1)}" x2="${(x+w).toFixed(1)}" y1="0" y2="34" stroke="var(--surface)" stroke-width="3"/>`;x+=w});
+  const you=pct(std+tx);g+=`<line x1="${you.toFixed(1)}" x2="${you.toFixed(1)}" y1="-6" y2="40" stroke="var(--ink)" stroke-width="4"/>`;
+  const rows=segs.map(sg=>{const inc=Math.max(0,sg.fill),tax=inc*sg.r;return`<tr><td><i class="sw" style="background:${col(sg.r)}"></i> ${sg.r?Math.round(sg.r*100)+"%":"0%"} <small class="sub">${sg.r?(sg.cur?`${fmt0(inc)} of ${fmt0(sg.size)} used · ${fmt0(sg.size-inc)} left`:`${fmt0(sg.size)} full`):"Standard deduction, tax-free"}</small></td><td class="n">${fmt0(tax)}</td></tr>`}).join("");
+  const inc=TC.inc!=null?TC.inc:segs.reduce((a,sg)=>a+Math.max(0,sg.fill)*sg.r,0),tot=std+tx;
+  return`<h3 class="lyh" style="margin-top:6px">How your income fills the brackets</h3><p class="note" style="margin:0 0 4px">The white line is your projected income; the faded part is room left at ${Math.round(L.br[bi][1]*100)}%.</p>
+    <svg viewBox="-4 -8 ${W+8} 50" preserveAspectRatio="none" style="width:100%;height:58px;display:block" role="img" aria-label="Federal brackets filled: ${fmt0(tot)} of income, top bracket ${Math.round(L.br[bi][1]*100)}%">${g}</svg>
+    <div class="tbl-wrap"><table><thead><tr><th>Bracket</th><th class="n">Tax</th></tr></thead><tbody>${rows}
+      <tr class="net"><td>Federal income tax<small class="sub">Average ${(inc/tot*100).toFixed(1)}% of ${fmt0(tot)}, though your top dollars pay ${Math.round(L.br[bi][1]*100)}%</small></td><td class="n">${fmt0(inc)}</td></tr></tbody></table></div>`}
 /* What you keep of the next dollar: tax on one more dollar of pay, and what pre-tax saving gives back */
 function renderKeep(m,y){
   const sec=document.querySelector('section[data-k="keep"]');if(state.tab!=="taxes"||!m.latest||!m.reg){sec.hidden=true;return}
@@ -2051,6 +2070,7 @@ function renderKeep(m,y){
   const line=(l,a,d)=>`<tr><td>${l}${d?`<small class="sub">${d}</small>`:""}</td><td class="n">${a}</td></tr>`;
   $("keepBox").innerHTML=`<div class="statline"><div class="stat"><small>Tax on your next dollar of pay</small><b>${pc(payR)}</b><small>You keep ${(100-payR*100).toFixed(1)}¢ of each extra dollar, before your 401(k)</small></div>
     ${room!=null?`<div class="stat"><small>Room left in the ${pc(fedR)} bracket</small><b>${fmt0(room)}</b><small>More taxable income than that is taxed at ${pc(nxt[1])}</small></div>`:""}</div>
+    ${bracketFill(L,tx,TC)}
     <div class="tbl-wrap"><table><thead><tr><th>On the next dollar</th><th class="n">Rate</th></tr></thead><tbody>${rows.map(([l,r,d])=>line(l,pc(r),d)).join("")}<tr class="net"><td>Total</td><td class="n">${pc(payR)}</td></tr></tbody></table></div>
     <div class="tbl-wrap"><table><thead><tr><th>What it's worth</th><th class="n">You keep</th></tr></thead><tbody>
       ${line("Extra $1,000 of pay",fmt(k1.net),`${fmt(k1.tax)} taxes${k1.k?`, ${fmt(k1.k)} to your 401(k)`:""}${k1.er?`, plus ${fmt(k1.er)} from your employer into it`:""}`)}
