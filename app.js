@@ -594,6 +594,40 @@ function k401Total(m,catchUp){
 }
 
 /* ---------- render: checks ---------- */
+/* 401(k) audit: your contribution and each employer contribution should be the same % of pay on every check, bonus checks included.
+   The pay each one is figured on differs by plan (some leave out overtime or taxable benefits), so use whichever base keeps its rate steadiest. */
+function auditPlan(m,y){
+  const out=[],sm=(s,p)=>s.items.filter(p).reduce((a,i)=>a+(+i.cur||0),0),isOT=i=>i.sec==="earnings"&&/\bOT\b|OVERTIME|O\/T/i.test(i.label);
+  /* extra checks only count when they carry a cash bonus; gift cards and their tax gross-ups aren't plan pay */
+  const cks=m.ys.filter(s=>sm(s,i=>i.sec==="earnings")>0.005&&(!isExtra(s)||isBonusCheck(s))).slice().sort((a,b)=>a.payDate<b.payDate?-1:a.payDate>b.payDate?1:isExtra(a)-isExtra(b));if(cks.length<4)return out;
+  const BASES=[["pay",s=>sm(s,i=>i.sec==="earnings")],["pay + taxable benefits",s=>sm(s,i=>i.sec==="earnings"||i.sec==="taxable")],["pay without overtime",s=>sm(s,i=>i.sec==="earnings"&&!isOT(i))],["pay without overtime + taxable benefits",s=>sm(s,i=>(i.sec==="earnings"&&!isOT(i))||i.sec==="taxable")]];
+  const med=a=>{const b=a.slice().sort((x,y)=>x-y),k=b.length>>1;return b.length%2?b[k]:(b[k-1]+b[k])/2};
+  const labels=[...new Set(cks.flatMap(s=>s.items.filter(i=>isDefer(i)||(isErRet(i)&&!/HSA/i.test(i.label))).map(i=>i.sec+"|"+i.label)))];
+  const pf=r=>(Math.abs(r*200-Math.round(r*200))<0.02?Math.round(r*200)/200*100:r*100).toFixed(2).replace(/\.?0+$/,"")+"%",steady=[];let bad=0;
+  const L=limFor(y),age=ageFor(y),kLim=L.k401+(age>=60&&age<=63?L.c60:age>=50?L.c50:0);
+  for(const key of labels){const[sec,label]=key.split("|"),emp=sec==="memo",it=s=>s.items.find(i=>i.sec===sec&&i.label===label);
+    const pts=cks.map(s=>({s,cur:it(s)?+it(s).cur||0:0}));if(pts.filter(p=>p.cur>0).length<4)continue;
+    let best=null;for(const[bn,bf]of BASES){const rs=pts.filter(p=>p.cur>0&&!isExtra(p.s)).map(p=>p.cur/bf(p.s)).filter(isFinite);if(rs.length<3)continue;const mu=med(rs),dev=med(rs.map(r=>Math.abs(r-mu)))+Math.abs(mu-Math.round(mu*200)/200)*0.5;if(!best||dev<best.dev-1e-7)best={bn,bf,dev}}
+    if(!best)continue;
+    const rate=p=>{const b=best.bf(p.s);return b>0?p.cur/b:0};
+    const regs=pts.filter(p=>!isExtra(p.s)&&best.bf(p.s)>0);let cr=med(regs.slice(0,Math.min(3,regs.length)).map(rate)),flagged=0,changes=[];
+    const close=(a,b)=>Math.abs(a-b)<Math.max(0.0015,b*0.03);
+    for(let i=0;i<pts.length;i++){const p=pts[i],b=best.bf(p.s);if(!(b>0))continue;const r=rate(p),exp=r2(cr*b),diff=r2(p.cur-exp),dn=nice(p.s.payDate),bonus=isExtra(p.s);
+      if(close(r,cr)||Math.abs(diff)<1.5)continue;
+      /* you can stop once you reach the IRS limit; the match follows your contribution */
+      if(!emp){const kYtd=p.s.items.filter(isDefer).reduce((a,q)=>a+(q.ytd!=null?q.ytd:0),0);if(p.cur<exp&&kYtd>=kLim-1)continue}
+      if(emp&&isMatch({sec,label})&&sm(p.s,isDefer)<0.005&&p.cur<0.005)continue;
+      const nxt=pts.slice(i+1).filter(q=>!isExtra(q.s)).slice(0,2);
+      if(!bonus&&nxt.length&&nxt.every(q=>close(rate(q),r))){changes.push(`${dn}: ${pf(cr)} → ${pf(r)}`);cr=r;continue}
+      flagged++;bad++;
+      const what=p.cur<0.005?`nothing was ${emp?"put in":"taken out"}`:`it was ${fmt(p.cur)} (${pf(r)})`;
+      out.push([emp?"bad":"warn",`${dn}${bonus?" bonus":""}: ${label} ${p.cur<exp?"short":"over"} by ${fmt(Math.abs(diff))}`,
+        `At ${pf(cr)} of ${best.bn} (${fmt(b)}), ${label} should be about ${fmt(exp)}, but ${what}.`+(emp?(p.cur<exp?" That's employer money owed to your 401(k); ask payroll or HR about it.":""):(bonus?" Check whether your 401(k) election covers bonuses.":" If you didn't change your 401(k) %, ask payroll."))])}
+    if(changes.length)out.push(["info",`${label} rate changed`,changes.join("; ")+`. Later checks follow the new rate, so this looks like a change, not an error.`]);
+    if(!flagged&&cr>0.0005)steady.push(`${label} ${pf(cr)}`)}
+  if(steady.length&&!bad)out.push(["ok","401(k) contributions are on rate",`${steady.join(", ")} on every check this year${cks.some(isExtra)?", bonus checks included":""}.`]);
+  else if(steady.length)out.push(["ok","These 401(k) lines are on rate",`${steady.join(", ")} on every check this year.`]);
+  return out}
 function runChecks(m,y){
   const out=[];const ys=m.ys;const have=new Set(ys.filter(s=>!isExtra(s)).map(s=>s.payDate));
   const missPast=m.pds.filter(d=>d<=todayISO&&!have.has(d));
@@ -676,6 +710,7 @@ function runChecks(m,y){
     if(!netBad)out.push(["ok","Net pay matches the math",`Gross minus deductions and taxes equals the deposit on every stub.`]);
     if(!ytdBad&&ytdChecked)out.push(["ok","Year-to-date totals carry forward",`Each line's YTD equals the previous YTD plus the current check (${ytdChecked} lines checked).`]);
     if(!ficaBad)out.push(["ok","FICA rates are right",`Social Security is ${pctS()} (up to the yearly cap) and Medicare 1.45% of wages after insurance and HSA, as expected.`]);}
+  auditPlan(m,y).forEach(c=>out.push(c));
   const order={bad:0,warn:1,info:2,ok:3};out.sort((a,b)=>order[a[0]]-order[b[0]]);return out;
 }
 function renderChecks(m,y,ck){
