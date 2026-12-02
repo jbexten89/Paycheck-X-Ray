@@ -1466,23 +1466,36 @@ function renderTimeline(){
   let lastLab=-1e9;bon.forEach(s=>{const v=val(s),x=X(s).toFixed(1);if(v>mx){g+=`<path class="tl-bon" d="M${x} ${T-6}l5 9h-10z"/>`;if(+x-lastLab>38){g+=`<text x="${x}" y="${T-9}" class="ax" text-anchor="middle" style="font-size:9.5px">${kfmt(v)}</text>`;lastLab=+x}}else g+=`<circle class="tl-bon" cx="${x}" cy="${Y(v).toFixed(1)}" r="${Math.min(7,2.5+v/regMax*2).toFixed(1)}"/>`});
   /* event marks along the bottom */
   const by=T+ph+8;mk.forEach(m=>{const x=Xd(m.d);if(x<L-1)return;g+=m.k==="raise"?`<path class="tl-raise" d="M${x.toFixed(1)} ${by-4}l4 7h-8z"/>`:m.k==="k"?`<rect class="tl-k" x="${(x-3).toFixed(1)}" y="${by-3}" width="6" height="6" transform="rotate(45 ${x.toFixed(1)} ${by})"/>`:`<circle class="tl-emp" cx="${x.toFixed(1)}" cy="${by}" r="3.5"/>`});
-  if(sel){const x=X(sel).toFixed(1);g+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${T+ph+12}" class="tl-mk" style="opacity:.8"/><circle class="tl-sel" cx="${x}" cy="${Y(val(sel)).toFixed(1)}" r="6"/>`}
-  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${all.length} paychecks from ${y0} to ${y1}">${g}<rect id="tlHit" x="${L}" y="0" width="${pw}" height="${H}" fill="transparent" style="cursor:crosshair"/></svg>`;
-  el._tl={all,X,L,pw};
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${all.length} paychecks from ${y0} to ${y1}">${g}<g id="tlSelG"></g><rect id="tlHit" x="${L}" y="0" width="${pw}" height="${H}" fill="transparent" style="cursor:ew-resize;touch-action:pan-y"/></svg>`;
+  el._tl={all,regs,X,Y,val,E,mk,T,ph,L,pw};
   const big=regs.reduce((a,s)=>val(s)>val(a)?s:a),bb=bon.length?bon.reduce((a,s)=>val(s)>val(a)?s:a):null,first=regs[0],last=regs[regs.length-1];
   const word=key==="net"?"take-home":"gross";
   $("tlStats").innerHTML=`<div class="stat"><small>Checks</small><b>${all.length}</b><small>${regs.length} regular, ${bon.length} extra · ${y0}–${y1}</small></div>
     <div class="stat"><small>Regular ${word}</small><b>${fmt0(val(first))} → ${fmt0(val(last))}</b><small>${nice(first.payDate)}, ${first.payDate.slice(0,4)} to ${nice(last.payDate)}, ${last.payDate.slice(0,4)}</small></div>
     ${bb?`<div class="stat"><small>Biggest check</small><b>${fmt0(val(bb))}</b><small>${nice(bb.payDate)}, ${bb.payDate.slice(0,4)}</small></div>`:""}`;
   $("tlLeg").innerHTML=`<span><i class="sw" style="background:var(--c-net)"></i>Regular checks</span><span><i class="sw" style="background:var(--amber);border-radius:50%"></i>Bonus and extra checks</span><span><i class="sw" style="background:var(--good);clip-path:polygon(50% 0,100% 100%,0 100%)"></i>Raise</span><span><i class="sw" style="background:var(--accent);transform:rotate(45deg) scale(.75)"></i>401(k) change</span>${mk.some(m=>m.k==="emp")?`<span><i class="sw" style="background:var(--c-state);border-radius:50%"></i>Employer change</span>`:""}`;
-  if(sel){const notes=mk.filter(m=>m.d===sel.payDate).map(m=>m.txt),regPrev=regs.filter(s=>s.payDate<sel.payDate).pop();
-    $("tlD").innerHTML=`<b>${nice(sel.payDate)}, ${sel.payDate.slice(0,4)}</b>${isExtra(sel)?" · extra check":""} · Take-home ${fmt(sel.net?sel.net.cur:0)} · Gross ${fmt(E(sel))}`+(regPrev&&!isExtra(sel)?` · ${val(sel)>=val(regPrev)?"+":"−"}${fmt(Math.abs(val(sel)-val(regPrev)))} vs the check before`:"")+(notes.length?` · ${notes.map(esc).join(" · ")}`:"")+` <button type="button" class="linkbtn" data-open="${sel.payDate.slice(0,4)}" data-key="${skey(sel)}">Open this check</button>`}
-  else $("tlD").textContent=`Tap the chart to see any check. Bonus checks taller than the chart show as ▲ with their amount. ${mk.filter(m=>m.k==="raise").length} raises and ${mk.filter(m=>m.k==="k").length} 401(k) changes are marked along the bottom.`;
+  tlShow(sel||all[all.length-1]);
   setSum("yoyChecks",`<strong>${all.length}</strong> checks since ${y0}`);
 }
 $("tlSeg").addEventListener("click",e=>{const b=e.target.closest("[data-tl]");if(!b)return;state.tlKey=b.dataset.tl;renderTimeline()});
-$("tlChart").addEventListener("click",e=>{const r=e.target.closest("#tlHit");if(!r)return;const o=$("tlChart")._tl;if(!o)return;const svg=r.ownerSVGElement,bb=svg.getBoundingClientRect(),vb=svg.viewBox.baseVal,x=(e.clientX-bb.left)*vb.width/bb.width;
-  let best=null,bd=1e9;for(const s of o.all){const d=Math.abs(o.X(s)-x);if(d<bd){bd=d;best=s}}if(best){state.tlSel=skey(best);renderTimeline()}});
+/* show one check: marker on the chart and its details below; no full redraw, so dragging stays smooth */
+function tlShow(sel){const o=$("tlChart")._tl;if(!o||!sel)return;state.tlSel=skey(sel);const{all,regs,X,Y,val,E,mk,T,ph}=o;
+  const x=X(sel).toFixed(1),gEl=$("tlSelG");if(gEl)gEl.innerHTML=`<line x1="${x}" x2="${x}" y1="${T}" y2="${T+ph+12}" class="tl-mk" style="opacity:.8"/><circle class="tl-sel" cx="${x}" cy="${Y(val(sel)).toFixed(1)}" r="6"/>`;
+  const i=all.indexOf(sel),notes=mk.filter(m=>m.d===sel.payDate).map(m=>m.txt),regPrev=regs.filter(s=>s.payDate<sel.payDate).pop();
+  $("tlD").innerHTML=`<span class="tl-nav"><button type="button" class="btn ghost small" data-tlyear="-1" aria-label="Back a year"${i<=0?" disabled":""}>«</button><button type="button" class="btn ghost small" data-tlstep="-1" aria-label="Previous check"${i<=0?" disabled":""}>‹</button><button type="button" class="btn ghost small" data-tlstep="1" aria-label="Next check"${i>=all.length-1?" disabled":""}>›</button><button type="button" class="btn ghost small" data-tlyear="1" aria-label="Ahead a year"${i>=all.length-1?" disabled":""}>»</button><span class="muted">${i+1} of ${all.length}</span></span><br>`+
+    `<b>${nice(sel.payDate)}, ${sel.payDate.slice(0,4)}</b>${isExtra(sel)?" · extra check":""} · Take-home ${fmt(sel.net?sel.net.cur:0)} · Gross ${fmt(E(sel))}`+(regPrev&&!isExtra(sel)?` · ${val(sel)>=val(regPrev)?"+":"−"}${fmt(Math.abs(val(sel)-val(regPrev)))} vs the check before`:"")+(notes.length?` · ${notes.map(esc).join(" · ")}`:"")+` <button type="button" class="linkbtn" data-open="${sel.payDate.slice(0,4)}" data-key="${skey(sel)}">Open this check</button>`}
+function tlYear(d){const o=$("tlChart")._tl;if(!o)return;const cur=o.all.find(s=>skey(s)===state.tlSel)||o.all[o.all.length-1],t=addDays(cur.payDate,d*365);
+  const j=d<0?[...o.all].reverse().find(s=>s.payDate<=t)||o.all[0]:o.all.find(s=>s.payDate>=t)||o.all[o.all.length-1];tlShow(j)}
+function tlStep(d){const o=$("tlChart")._tl;if(!o)return;const i=o.all.findIndex(s=>skey(s)===state.tlSel);const j=Math.max(0,Math.min(o.all.length-1,(i<0?o.all.length-1:i)+d));tlShow(o.all[j])}
+{const el=$("tlChart");let drag=false;
+  const pick=e=>{const o=el._tl,r=$("tlHit");if(!o||!r)return;const svg=r.ownerSVGElement,bb=svg.getBoundingClientRect(),vb=svg.viewBox.baseVal,x=(e.clientX-bb.left)*vb.width/bb.width;
+    let best=null,bd=1e9;for(const s of o.all){const d=Math.abs(o.X(s)-x);if(d<bd){bd=d;best=s}}if(best&&skey(best)!==state.tlSel)tlShow(best)};
+  el.addEventListener("pointerdown",e=>{if(!e.target.closest("#tlHit"))return;drag=true;try{e.target.setPointerCapture(e.pointerId)}catch(_){}pick(e)});
+  el.addEventListener("pointermove",e=>{if(drag)pick(e)});
+  ["pointerup","pointercancel","lostpointercapture"].forEach(t=>el.addEventListener(t,()=>{drag=false}));
+  el.tabIndex=0;el.setAttribute("aria-label","Paycheck timeline. Use the left and right arrow keys to step through checks.");
+  el.addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){tlStep(e.key==="ArrowLeft"?-1:1);e.preventDefault();e.stopPropagation()}});
+  $("tlD").addEventListener("click",e=>{const b=e.target.closest("[data-tlstep]");if(b){tlStep(+b.dataset.tlstep);return}const y=e.target.closest("[data-tlyear]");if(y)tlYear(+y.dataset.tlyear)})}
 /* Social Security earnings record: lives in Plan next to the benefit and the cap */
 function renderSsRec(){
   const sec=document.querySelector('section[data-k="yoyEarn"]');if(state.tab!=="plan"){sec.hidden=true;return}

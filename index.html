@@ -374,6 +374,8 @@ button.tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ax{fill:var(--muted);font-size:11px;font-family:var(--f-num)}
 .fl-lab{font-size:11.5px;font-family:var(--f-num);fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}.fl-lab .v{fill:var(--muted)}.fl-lab.mid{font-weight:700;font-size:12.5px}
 .tl-line{fill:none;stroke:var(--c-net);stroke-width:1.4;opacity:.85}.tl-dot{fill:var(--c-net)}.tl-bon{fill:var(--amber)}.tl-sel{fill:none;stroke:var(--ink);stroke-width:2}
+.tl-nav{display:inline-flex;align-items:center;gap:8px;margin:0 10px 6px 0;vertical-align:middle}.tl-nav .btn{min-width:44px;min-height:36px;font-size:20px;line-height:1;padding:0 12px}
+#tlChart:focus{outline:none}#tlChart:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:6px}
 .tl-raise{fill:var(--good)}.tl-k{fill:var(--accent)}.tl-emp{fill:var(--c-state)}.tl-mk{stroke:var(--muted);stroke-width:1;opacity:.35;stroke-dasharray:2 3}
 .race-old{stroke:var(--muted);opacity:.22;fill:none;stroke-width:1.4}.race-prev{stroke:var(--info);fill:none;stroke-width:2;opacity:.9}.race-cur{stroke:var(--accent);fill:none;stroke-width:3}.race-proj{stroke:var(--accent);fill:none;stroke-width:2;stroke-dasharray:5 5;opacity:.7}
 .race-lab{font-size:11px;font-family:var(--f-num);fill:var(--muted)}.race-lab.cur{fill:var(--accent);font-weight:700}.race-lab.prev{fill:var(--info)}
@@ -576,9 +578,9 @@ html:not(.rpt) .panel>.phead,html:not(.rpt) summary{cursor:pointer}
     <div class="panel-head"><h2>Every paycheck</h2>
       <div class="seg" role="group" aria-label="Measure" id="tlSeg"><button type="button" data-tl="net" aria-pressed="true">Take-home</button><button type="button" data-tl="gross" aria-pressed="false">Gross</button></div></div>
     <div class="statline" id="tlStats"></div>
+    <p class="yd" id="tlD" style="min-height:4.6em;margin:0"></p>
     <div class="chart" id="tlChart"></div>
     <div class="legend-row" id="tlLeg"></div>
-    <p class="yd" id="tlD"></p>
   </section>
   <section class="panel" data-k="yoyRec">
     <div class="panel-head"><h2>Records and milestones</h2></div>
