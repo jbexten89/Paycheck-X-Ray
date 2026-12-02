@@ -116,7 +116,7 @@ let todayISO=isoOf(new Date());
 
 /* ---------- collapsible UI ---------- */
 const CHEV='<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const UI_DEFAULT={yoyBal:true,yearend:true,yoySave:true,ssben:true,retire:true,nextyr:true,sscap:true,bonusEst:true,whatif:true,yoyEarn:true,yoyPto:true,yoyObl:true,yoyRec:true,yoyComp:true,yoyTfd:true,yoyHour:true,yoyGross:true,yoyRate:true,yoyTax:true,yoy401:true,yoyHealth:true,yoyExtra:true,yoyTbl:true,cal:true,gross:true,checks:false,w2:false,tax:true,savings:true,add:false,employer:false};
+const UI_DEFAULT={yoyBal:true,yearend:true,yoySave:true,ssben:true,retire:true,nextyr:true,sscap:true,bonusEst:true,whatif:true,yoyEarn:true,yoyPto:true,yoyObl:true,yoyRec:true,yoyComp:true,yoyTfd:true,yoyHour:true,yoyGross:true,yoyRate:true,yoyTax:true,yoy401:true,yoyHealth:true,yoyExtra:true,yoyTbl:true,cal:true,gross:true,checks:false,w2:false,tax:true,savings:true,keep:true,add:false,employer:false};
 let ui={};try{ui=JSON.parse(localStorage.getItem("pxr.ui")||"{}")||{}}catch(e){ui={}}
 const isOpen=k=>k in ui?!!ui[k]:!!UI_DEFAULT[k];
 function setOpen(k,v){ui[k]=v;try{localStorage.setItem("pxr.ui",JSON.stringify(ui))}catch(e){}}
@@ -1774,7 +1774,7 @@ document.addEventListener("click",e=>{
   if(e.target.closest("#yoyView .tog")){setTimeout(renderYoy,0);return}
   const rb=e.target.closest("#yoyReal [data-real]");if(rb){state.real=rb.dataset.real==="1";setOpen("real",state.real);renderYoy();return}
 });
-const TAB_OF={tax:"taxes",w2:"taxes",side:"taxes",ohtax:"taxes",whatif:"plan",bonusEst:"plan",nextyr:"plan",retire:"plan",lastyr:"plan",ssben:"plan",sscap:"plan",add:"stubs"};
+const TAB_OF={keep:"taxes",tax:"taxes",w2:"taxes",side:"taxes",ohtax:"taxes",whatif:"plan",bonusEst:"plan",nextyr:"plan",retire:"plan",lastyr:"plan",ssben:"plan",sscap:"plan",add:"stubs"};
 const tabOf=el=>(el.dataset&&el.dataset.tab)||TAB_OF[el.dataset&&el.dataset.k]||"year";
 function setTab(t){if(t===state.tab){window.scrollTo({top:0,behavior:"smooth"});return}state.tab=t;state.view=t==="all"?"all":"year";setOpen("tab",t);render();window.scrollTo(0,0)}
 function setView(v){setTab(v==="all"?"all":"year")}
@@ -1784,7 +1784,7 @@ let rzT;window.addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout((
 
 /* ---------- main render ---------- */
 /* ---------- jump to sections ---------- */
-const JUMP_NAMES={home:"At a glance",side:"Side business",ohtax:"Ohio & local",changes:"What changed",lastyr:"Final year",yearend:"Year-end",cal:"Calendar",gross:"Where it went",checks:"Stub checks",w2:"W-2",tax:"Withholding",savings:"Savings",whatif:"What if",bonusEst:"Bonus",nextyr:"Next year",retire:"Retirement",ssben:"SS benefit",sscap:"SS cap",add:"Add stubs",
+const JUMP_NAMES={home:"At a glance",side:"Side business",ohtax:"Ohio & local",keep:"Next dollar",changes:"What changed",lastyr:"Final year",yearend:"Year-end",cal:"Calendar",gross:"Where it went",checks:"Stub checks",w2:"W-2",tax:"Withholding",savings:"Savings",whatif:"What if",bonusEst:"Bonus",nextyr:"Next year",retire:"Retirement",ssben:"SS benefit",sscap:"SS cap",add:"Add stubs",
   yoyTop:"Summary",yoyRec:"Records",yoyGross:"Pay split",yoyComp:"Total comp",yoyRate:"Base pay",yoyTax:"Tax rates",yoyTfd:"Tax Freedom Day",yoyHour:"Per hour",yoyVcp:"Bonus",
   yoy401:"401(k)",yoySave:"Savings rate",yoyBal:"Balances",yoyHealth:"Health",yoyExtra:"Bonuses",yoyObl:"Loans & support",yoyPto:"Time off",yoyEarn:"SS record",yoyTbl:"Every year"};
 let jumpList=[];
@@ -2022,6 +2022,41 @@ const isOH=i=>isStateLocal(i)&&/^OH\b|OHIO/i.test(i.label),isSD=i=>isStateLocal(
 function locFor(y,m){const LY=(state.settings.loc||{}).y||{},at=k=>{const ys=Object.keys(LY).map(Number).filter(x=>x<=y&&LY[x]&&LY[x][k]!=null).sort((a,b)=>b-a);return ys.length?LY[ys[0]][k]:null};
   const box1=m?m.val(i=>i.sec==="earnings"||i.sec==="taxable","proj")-m.val(i=>i.sec==="pretax","proj"):0,sdW=m?m.val(isSD,"proj"):0,inf=sdW>0&&box1>0?Math.round(sdW/box1*400)/4:null;
   return{sdRate:at("sdRate")!=null?+at("sdRate"):inf,sdBase:at("sdBase")==="earned"?"earned":"trad",cityRate:at("cityRate")!=null?+at("cityRate"):null,cityCredit:+at("cityCredit")||0}}
+/* What you keep of the next dollar: tax on one more dollar of pay, and what pre-tax saving gives back */
+function renderKeep(m,y){
+  const sec=document.querySelector('section[data-k="keep"]');if(state.tab!=="taxes"||!m.latest||!m.reg){sec.hidden=true;return}
+  const s=m.reg,sm=p=>r2(s.items.filter(p).reduce((a,i)=>a+(+i.cur||0),0)),E=sm(i=>i.sec==="earnings");if(!(E>0)){sec.hidden=true;return}
+  const L=limFor(y),TC=taxCalc(m),tx=TC.taxable;
+  const bi=L.br.findIndex(([hi])=>tx<hi),fedR=(L.br[bi]||L.br[L.br.length-1])[1],nxt=L.br[bi+1],room=bi>=0&&nxt?L.br[bi][0]-tx:null;
+  const ssW=m.val(i=>i.sec==="earnings"||i.sec==="taxable","proj")-m.val(isSec125,"proj");
+  const ssR=ssW<L.ssBase?SSR:0,mdR=.0145+(ssW>=200000?.009:0);
+  const ohT=Math.max(0,TC.agi-ohExempt(TC.agi)),om=ohioTax(y,ohT+100),ohR=om!=null?Math.max(0,(om-ohioTax(y,ohT))/100):(m.val(isOH,"proj")>0?.0275:0);
+  const loc=locFor(y,m),sdR=loc.sdRate!=null?loc.sdRate/100:0,ctR=loc.cityRate!=null?loc.cityRate/100:0;
+  const incR=fedR+ohR+sdR,payR=incR+ssR+mdR+ctR;
+  const kPre=sm(isPreRet)/E,kRoth=sm(isRoth)/E,erR=sm(isErRet)/E,hr=annualBase(s)?annualBase(s)/2080:null;
+  const extra=g=>{const k=g*kPre,ro=g*kRoth,tax=(g-k)*incR+g*(ssR+mdR+ctR);return{g,k:k+ro,tax,net:g-k-ro-tax,er:g*erR}};
+  const pc=r=>(r*100).toFixed(r*100%1?2:0).replace(/(\.\d)0$/,"$1")+"%";
+  const rows=[["Federal income tax",fedR,`your ${pc(fedR)} bracket`],ssR?["Social Security",ssR,""]:["Social Security",0,`past the ${fmt0(L.ssBase)} cap`],["Medicare",mdR,mdR>.0145?"includes the 0.9% over $200,000":""],ohR?["Ohio",ohR,""]:null,sdR?["School district",sdR,""]:null,ctR?["City",ctR,""]:null].filter(Boolean);
+  const k1=extra(1000),ot=hr?extra(hr*1.5):null,raise=extra(1000);
+  const sav401=1000*incR,savHsa=1000*(incR+ssR+mdR+ctR);
+  const line=(l,a,d)=>`<tr><td>${l}${d?`<small class="sub">${d}</small>`:""}</td><td class="n">${a}</td></tr>`;
+  $("keepBox").innerHTML=`<div class="statline"><div class="stat"><small>Tax on your next dollar of pay</small><b>${pc(payR)}</b><small>You keep ${(100-payR*100).toFixed(1)}¢ of each extra dollar, before your 401(k)</small></div>
+    ${room!=null?`<div class="stat"><small>Room left in the ${pc(fedR)} bracket</small><b>${fmt0(room)}</b><small>More taxable income than that is taxed at ${pc(nxt[1])}</small></div>`:""}</div>
+    <div class="tbl-wrap"><table><thead><tr><th>On the next dollar</th><th class="n">Rate</th></tr></thead><tbody>${rows.map(([l,r,d])=>line(l,pc(r),d)).join("")}<tr class="net"><td>Total</td><td class="n">${pc(payR)}</td></tr></tbody></table></div>
+    <div class="tbl-wrap"><table><thead><tr><th>What it's worth</th><th class="n">You keep</th></tr></thead><tbody>
+      ${line("Extra $1,000 of pay",fmt(k1.net),`${fmt(k1.tax)} taxes${k1.k?`, ${fmt(k1.k)} to your 401(k)`:""}${k1.er?`, plus ${fmt(k1.er)} from your employer into it`:""}`)}
+      ${ot?line(`One hour of overtime (${fmt(hr*1.5)})`,fmt(ot.net),`8 hours: ${fmt(ot.net*8)} take-home`):""}
+      ${line("A $1,000 raise",fmt(raise.net/26)+" a check",`${fmt(raise.net)} a year over 26 checks`)}
+    </tbody></table></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Put $1,000 more in</th><th class="n">Costs you</th></tr></thead><tbody>
+      ${line("Pre-tax 401(k)",fmt(1000-sav401),`Saves ${fmt(sav401)} in federal, Ohio and school district tax now; taxed when you take it out`)}
+      ${s.items.some(isHSA)?line("HSA through payroll",fmt(1000-savHsa),`Saves ${fmt(savHsa)}, including Social Security and Medicare; tax-free for medical costs`):""}
+      ${line("Roth 401(k)",fmt(1000),"No tax saved now; tax-free when you take it out")}
+    </tbody></table></div>
+    <p class="note" style="margin:0">For ${y}, from your projected income: ${fmt0(tx)} federal taxable. Rates are for the next dollar, so a big change (like a bonus) can cross into the next bracket. Your 401(k) takes its ${pc(Math.round((kPre+kRoth)*200)/200)} of any extra pay; that's your savings, not tax.${hr?` Overtime is figured at 1.5 × ${fmt(hr)} an hour.`:""}</p>`;
+  setSum("keep",`<strong>${pc(payR)}</strong> tax on your next dollar`);
+  sec.hidden=false;
+}
 function renderOhio(m,y){
   const sec=document.querySelector('section[data-k="ohtax"]');if(state.tab!=="taxes"||!m.latest){sec.hidden=true;return}
   /* rates are set from a year forward (people move); "paid" is for one year only */
@@ -2194,7 +2229,7 @@ function renderMain(){
   if(tab==="stubs")return;
   $("age").value=ageFor(y)||"";["otherInc","estPaid"].forEach(k=>{const el=$(k);if(document.activeElement!==el)el.value=taxIn(y)[k]});$("seShow").textContent=fmt0(+taxIn(y).seProfit||0);
   let ma=m;if(state.mode==="cur"){const ck=chosenCheck(m);if(ck&&ck!==m.latest)ma=model(y,ck)}
-  renderCalendar(m,y);renderBreakdown(m);renderChecks(m,y,state.mode==="cur"?chosenCheck(m):null);renderW2(ma,y);renderTax(ma);renderSide(ma,y);renderOhio(ma,y);renderMeters(ma);renderWhatIf(ma,y);renderBonusEst(ma,y);renderYearEnd(m,y);renderChanges(m,y);renderHome(m,y);
+  renderCalendar(m,y);renderBreakdown(m);renderChecks(m,y,state.mode==="cur"?chosenCheck(m):null);renderW2(ma,y);renderTax(ma);renderSide(ma,y);renderOhio(ma,y);renderKeep(ma,y);renderMeters(ma);renderWhatIf(ma,y);renderBonusEst(ma,y);renderYearEnd(m,y);renderChanges(m,y);renderHome(m,y);
   {const ny=nextYear();$("nyBox").innerHTML=ny;const sec=document.querySelector('section[data-k="nextyr"]');if(!ny)sec.hidden=true;else{const t=sec.querySelector(".tog span");if(t)t.textContent=`Next year, ${y+1}`}}
   if(tab!=="year"&&tab!=="taxes")$("chkBar").hidden=true;
   renderRetire();renderLastYr();renderSsBen();

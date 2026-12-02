@@ -119,6 +119,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .stat{display:flex;flex-direction:column;gap:1px}
 .srate{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;padding-bottom:4px;border-bottom:1px solid var(--line,#23262d)}.srate .note{grid-column:1/-1}
 .stat b{font-family:var(--f-num);font-size:24px;font-weight:600;letter-spacing:-.01em}
+td small.sub{display:block;font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.35;white-space:normal}
 .stat small{color:var(--muted);font-size:12.5px}
 
 /* checks */
@@ -801,6 +802,11 @@ html:not(.rpt) .panel>.phead,html:not(.rpt) summary{cursor:pointer}
     <div class="sbbon"><span>Quarterly estimated tax reminders</span><div class="seg" id="qeSeg" role="group" aria-label="Quarterly estimated tax reminders"><button type="button" data-qe="1">On</button><button type="button" data-qe="0">Off</button></div></div>
     <div id="seQe"></div>
     <p class="note" id="seNote" style="margin:0"></p>
+  </section>
+
+  <section class="panel" data-k="keep">
+    <div class="panel-head"><h2>What you keep of the next dollar</h2></div>
+    <div id="keepBox"></div>
   </section>
 
   <section class="panel" data-k="ohtax">
