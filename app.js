@@ -1739,21 +1739,22 @@ document.addEventListener("click",e=>{
   if(e.target.closest("#yoyView .tog")){setTimeout(renderYoy,0);return}
   const rb=e.target.closest("#yoyReal [data-real]");if(rb){state.real=rb.dataset.real==="1";setOpen("real",state.real);renderYoy();return}
 });
-const TAB_OF={whatif:"plan",bonusEst:"plan",nextyr:"plan",retire:"plan",lastyr:"plan",ssben:"plan",sscap:"plan",add:"stubs"};
-const tabOf=el=>TAB_OF[el.dataset&&el.dataset.k]||"year";
+const TAB_OF={tax:"taxes",w2:"taxes",side:"taxes",ohtax:"taxes",whatif:"plan",bonusEst:"plan",nextyr:"plan",retire:"plan",lastyr:"plan",ssben:"plan",sscap:"plan",add:"stubs"};
+const tabOf=el=>(el.dataset&&el.dataset.tab)||TAB_OF[el.dataset&&el.dataset.k]||"year";
 function setTab(t){if(t===state.tab){window.scrollTo({top:0,behavior:"smooth"});return}state.tab=t;state.view=t==="all"?"all":"year";setOpen("tab",t);render();window.scrollTo(0,0)}
 function setView(v){setTab(v==="all"?"all":"year")}
 $("tabBar").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)setTab(b.dataset.tab)});
+$("stubsBtn").addEventListener("click",()=>setTab(state.tab==="stubs"?"year":"stubs"));
 let rzT;window.addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(state.view==="all")renderYoy()},150)});
 
 /* ---------- main render ---------- */
 /* ---------- jump to sections ---------- */
-const JUMP_NAMES={home:"At a glance",side:"Side business",ohtax:"Ohio & local",changes:"What changed",lastyr:"Last year",yearend:"Year-end",cal:"Calendar",gross:"Where it went",checks:"Stub checks",w2:"W-2",tax:"Withholding",savings:"Savings",whatif:"What if",bonusEst:"Bonus",nextyr:"Next year",retire:"Retirement",ssben:"SS benefit",sscap:"SS cap",add:"Add stubs",
+const JUMP_NAMES={home:"At a glance",side:"Side business",ohtax:"Ohio & local",changes:"What changed",lastyr:"Final year",yearend:"Year-end",cal:"Calendar",gross:"Where it went",checks:"Stub checks",w2:"W-2",tax:"Withholding",savings:"Savings",whatif:"What if",bonusEst:"Bonus",nextyr:"Next year",retire:"Retirement",ssben:"SS benefit",sscap:"SS cap",add:"Add stubs",
   yoyTop:"Summary",yoyRec:"Records",yoyGross:"Pay split",yoyComp:"Total comp",yoyRate:"Base pay",yoyTax:"Tax rates",yoyTfd:"Tax Freedom Day",yoyHour:"Per hour",yoyVcp:"Bonus",
   yoy401:"401(k)",yoySave:"Savings rate",yoyBal:"Balances",yoyHealth:"Health",yoyExtra:"Bonuses",yoyObl:"Loans & support",yoyPto:"Time off",yoyEarn:"SS record",yoyTbl:"Every year"};
 let jumpList=[];
-const YGROUPS=[["pay","Pay",["yoyTop","yoyRec","yoyGross","yoyComp","yoyRate","yoyHour","yoyVcp"]],["tax","Taxes",["yoyTax","yoyTfd","yoyEarn"]],
-  ["save","Savings",["yoySave","yoyBal","yoy401","yoyHealth"]],["extra","Extras",["yoyExtra","yoyObl","yoyPto"]],["table","Table",["yoyTbl"]]];
+const YGROUPS=[["pay","Pay",["yoyTop","yoyRec","yoyGross","yoyComp","yoyRate","yoyHour","yoyVcp"]],["tax","Taxes & SS",["yoyTax","yoyTfd","yoyEarn"]],
+  ["save","Savings & health",["yoySave","yoyBal","yoy401","yoyHealth"]],["extra","Time off & extras",["yoyPto","yoyExtra","yoyObl"]],["table","Table",["yoyTbl"]]];
 const ygOf=k=>(YGROUPS.find(g=>g[2].includes(k))||YGROUPS[0])[0];
 function applyGroup(){const g=YGROUPS.some(x=>x[0]===state.yg)?state.yg:"pay";
   document.querySelectorAll("#yoyView section.panel").forEach(sec=>sec.classList.toggle("grp-off",ygOf(sec.dataset.k||sec.id)!==g));
@@ -1793,7 +1794,7 @@ function jumpTo(i){
 let spyOn=-1,jumpHold=null,jumpFix=0;
 const DESK=matchMedia("(min-width:1100px)");
 document.addEventListener("keydown",e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;if(document.querySelector(".yir:not([hidden])"))return;
-  const tabs=["year","all","plan","stubs"];
+  const tabs=["year","taxes","plan","all"];
   if(/^[1-4]$/.test(e.key)){const b=document.querySelector(`#tabBar [data-tab="${tabs[+e.key-1]}"]`);if(b){b.click();e.preventDefault()}}
   else if(e.key==="ArrowLeft"||e.key==="ArrowRight"){const b=$(e.key==="ArrowLeft"?"yearPrev":"yearNext");if(b&&!$("yearField").hidden&&!b.disabled){b.click();e.preventDefault()}}
   else if(e.key==="h"||e.key==="H"){$("hideBtn").click();e.preventDefault()}});
@@ -1891,7 +1892,8 @@ function renderChanges(m,y){
   sec.hidden=false}
 
 /* ---------- At a glance: the latest year in one card ---------- */
-function goSection(k){const i=jumpList.findIndex(j=>j.el&&j.el.dataset.k===k);if(i>=0)jumpTo(i)}
+function goSection(k){const el=document.querySelector(`section[data-k="${k}"]`);if(el&&!el.closest("#yoyView")){const t=tabOf(el);if(t!==state.tab){setTab(t);setTimeout(()=>goSection(k),60);return}}
+  const i=jumpList.findIndex(j=>j.el&&j.el.dataset.k===k);if(i>=0)jumpTo(i)}
 function renderHome(m,y){
   const sec=document.querySelector('section[data-k="home"]'),years=[...new Set(state.stubs.map(x=>+x.payDate.slice(0,4)))],last=Math.max(...years);
   if(state.tab!=="year"||y!==last||!m.latest){sec.hidden=true;return}
@@ -1986,7 +1988,7 @@ function locFor(y,m){const LY=(state.settings.loc||{}).y||{},at=k=>{const ys=Obj
   const box1=m?m.val(i=>i.sec==="earnings"||i.sec==="taxable","proj")-m.val(i=>i.sec==="pretax","proj"):0,sdW=m?m.val(isSD,"proj"):0,inf=sdW>0&&box1>0?Math.round(sdW/box1*400)/4:null;
   return{sdRate:at("sdRate")!=null?+at("sdRate"):inf,sdBase:at("sdBase")==="earned"?"earned":"trad",cityRate:at("cityRate")!=null?+at("cityRate"):null,cityCredit:+at("cityCredit")||0}}
 function renderOhio(m,y){
-  const sec=document.querySelector('section[data-k="ohtax"]');if(state.tab!=="year"||!m.latest){sec.hidden=true;return}
+  const sec=document.querySelector('section[data-k="ohtax"]');if(state.tab!=="taxes"||!m.latest){sec.hidden=true;return}
   /* rates are set from a year forward (people move); "paid" is for one year only */
   const LY=(state.settings.loc||{}).y||{},locAt=k=>{const ys=Object.keys(LY).map(Number).filter(x=>x<=y&&LY[x]&&LY[x][k]!=null).sort((a,b)=>b-a);return ys.length?{v:LY[ys[0]][k],from:ys[0]}:null};
   const loc={sdRate:locAt("sdRate")?.v,sdBase:locAt("sdBase")?.v,cityRate:locAt("cityRate")?.v,cityCredit:locAt("cityCredit")?.v},paid={city:(LY[y]||{}).cityPaid},st=taxIn(y),setFrom=["sdRate","sdBase","cityRate","cityCredit"].map(locAt).filter(Boolean).map(x=>x.from);
@@ -2028,7 +2030,7 @@ function renderOhio(m,y){
 
 /* ---------- Side business: what the profit costs in tax, Social Security credit, quarterly estimates ---------- */
 function renderSide(m,y){
-  const sec=document.querySelector('section[data-k="side"]');if(state.tab!=="year"||!m.latest){sec.hidden=true;return}
+  const sec=document.querySelector('section[data-k="side"]');if(state.tab!=="taxes"||!m.latest){sec.hidden=true;return}
   const st=taxIn(y),inc=st.seInc!=null?+st.seInc:(+st.seProfit||0),exp=+st.seExp||0,se=Math.max(0,inc-exp),qeOn=state.settings.qe===true;
   [["seInc",st.seInc!=null||st.seProfit?String(inc):""],["seExp",st.seExp!=null?String(exp):""]].forEach(([id,v])=>{const el=$(id);if(document.activeElement!==el)el.value=v});
   $("qeSeg").querySelectorAll("[data-qe]").forEach(b=>b.setAttribute("aria-pressed",String((b.dataset.qe==="1")===qeOn)));
@@ -2149,7 +2151,8 @@ function renderMain(){
   $("emptyNote").hidden=true;$("tabBar").hidden=false;
   const tab=state.tab,all=tab==="all";
   $("tabBar").querySelectorAll("[data-tab]").forEach(b=>{const on=b.dataset.tab===tab;b.classList.toggle("on",on);if(on)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
-  $("yearField").hidden=!(tab==="year"||tab==="plan");$("yoyView").hidden=!all;if(tab!=="year")$("chkBar").hidden=true;
+  $("yearField").hidden=!(tab==="year"||tab==="plan"||tab==="taxes");$("yoyView").hidden=!all;if(tab!=="year"&&tab!=="taxes")$("chkBar").hidden=true;
+  $("stubsBtn").setAttribute("aria-pressed",String(tab==="stubs"));
   panels.forEach(p=>p.hidden=tabOf(p)!==tab);if(addSec)addSec.hidden=tab!=="stubs";
   $("yirBar").hidden=true;
   if(all){applyGroup();renderYoy();fixSolo();return}
@@ -2158,7 +2161,7 @@ function renderMain(){
   let ma=m;if(state.mode==="cur"){const ck=chosenCheck(m);if(ck&&ck!==m.latest)ma=model(y,ck)}
   renderCalendar(m,y);renderBreakdown(m);renderChecks(m,y,state.mode==="cur"?chosenCheck(m):null);renderW2(ma,y);renderTax(ma);renderSide(ma,y);renderOhio(ma,y);renderMeters(ma);renderWhatIf(ma,y);renderBonusEst(ma,y);renderYearEnd(m,y);renderChanges(m,y);renderHome(m,y);
   {const ny=nextYear();$("nyBox").innerHTML=ny;const sec=document.querySelector('section[data-k="nextyr"]');if(!ny)sec.hidden=true;else{const t=sec.querySelector(".tog span");if(t)t.textContent=`Next year, ${y+1}`}}
-  if(tab!=="year")$("chkBar").hidden=true;
+  if(tab!=="year"&&tab!=="taxes")$("chkBar").hidden=true;
   renderRetire();renderLastYr();renderSsBen();
   /* Year in review: only once a year is wrapping up (December on) or over. In the newest year it's a link in At a glance; older years keep the button */
   {const cur=+todayISO.slice(0,4),due=y<cur||+todayISO.slice(5,7)>=12,homeOn=!document.querySelector('section[data-k="home"]').hidden;
@@ -2251,7 +2254,7 @@ const renderSoon=debounce(()=>keepFocus(()=>keepPos(()=>render())),350);
 $("age").addEventListener("input",e=>{state.settings.age=Number(e.target.value)||0;state.settings.ageYear=state.year;save();renderSoon()});
 ["otherInc","estPaid"].forEach(k=>$(k).addEventListener("input",e=>{const t=state.settings.tax=state.settings.tax||{};t[state.year]=Object.assign({},taxIn(state.year),{[k]:Number(e.target.value)||0});save();renderSoon()}));
 
-state.tab=["year","all","plan","stubs"].includes(ui.tab)?ui.tab:(isOpen("view")?"all":"year");state.view=state.tab==="all"?"all":"year";state.real=isOpen("real");state.yg=typeof ui.yg==="string"?ui.yg:"pay";
+state.tab=["year","taxes","all","plan","stubs"].includes(ui.tab)?ui.tab:(isOpen("view")?"all":"year");state.view=state.tab==="all"?"all":"year";state.real=isOpen("real");state.yg=typeof ui.yg==="string"?ui.yg:"pay";
 window.__applyTheme&&window.__applyTheme();initPanels();
 document.querySelectorAll("#yoyView .tbl-wrap").forEach((w,i)=>{const sec=w.closest("section.panel");if(!sec||sec.dataset.k==="yoyTbl")return;
   const t=w.querySelector("table"),key="tbl."+(t&&t.id||i);const b=document.createElement("button");b.type="button";b.className="tblbtn";
