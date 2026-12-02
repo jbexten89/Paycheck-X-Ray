@@ -983,7 +983,7 @@ function renderBonusEst(m,y){
   const last=bcs[bcs.length-1];if(!last||!m.reg){sec.hidden=true;return}
   const sm=(s,p)=>r2(s.items.filter(p).reduce((a,i)=>a+(+i.cur||0),0));
   const lE=sm(last,i=>i.sec==="earnings"),lT=sm(last,i=>i.sec==="taxable"),lPre=sm(last,i=>i.sec==="pretax"),lW=r2(lE+lT-lPre),lK=sm(last,isPreRet);
-  const st=last.items.filter(isStateLocal).filter(i=>i.cur>0).map(i=>({l:i.label,r:lW>0?Math.round(i.cur/lW*2000)/2000:0}));
+  const st=last.items.filter(isStateLocal).filter(i=>i.cur>0).map(i=>({l:i.label,r:lW>0?i.cur/lW:0}));
   const fedR=lW>0&&sm(last,isFed)>0?Math.round(sm(last,isFed)/lW*1000)/1000:.22;
   const recent=bcs.filter(s=>s.payDate>=addDays(last.payDate,-365)),big=recent.reduce((a,s)=>Math.max(a,sm(s,i=>i.sec==="earnings")),0);
   const w=state.settings.be||{},B=w.amt!=null?+w.amt:big,kp=w.k!=null?+w.k:Math.round(lK/lE*10000)/100,rp=w.roth!=null?+w.roth:0;
@@ -991,7 +991,9 @@ function renderBonusEst(m,y){
   const L=limFor(y),rate=L.ssRate||.062,f=m.remaining?"proj":"ytd";
   const ohio=x=>/\bOH\b|OHIO/i.test(x.l);let ohNote="";
   if(L.ohSupp)st.forEach(x=>{if(ohio(x)&&Math.abs(x.r-L.ohSupp)>0.00001){ohNote=` Ohio uses its ${y} bonus rate of ${(L.ohSupp*100).toFixed(2)}% instead of the ${(x.r*100).toFixed(2).replace(/\.?0+$/,"")}% on that check.`;x.r=L.ohSupp}});
-  const ssW=r2(m.val(i=>i.sec==="earnings"||i.sec==="taxable",f)-m.val(isSec125,f)),room=Math.max(0,L.ssBase-ssW);
+  /* a bonus already paid this year is the one being estimated: leave it out of year-to-date wages so it isn't counted twice */
+  const paidB=bcs.filter(s=>s.payDate.startsWith(String(y))),pbW=r2(paidB.reduce((a,s)=>a+sm(s,i=>i.sec==="earnings"||i.sec==="taxable")-sm(s,isSec125),0));
+  const ssW=r2(m.val(i=>i.sec==="earnings"||i.sec==="taxable",f)-m.val(isSec125,f)-pbW),room=Math.max(0,L.ssBase-ssW);
   const K=r2(B*kp/100),R=r2(B*rp/100),W=r2(B-K),fed=r2(W*fedR),ss=r2(Math.min(B,room)*rate),md=r2(B*.0145+Math.max(0,ssW+B-Math.max(200000,ssW))*.009);
   const stv=st.map(x=>({l:x.l,v:r2(W*x.r)})),kept=r2(B-K-R-fed-ss-md-stv.reduce((a,x)=>a+x.v,0));
   const {b}=wiBasis(m.reg),erR=b?sm(m.reg,isErRet)/b:0,er=r2(B*erR);
