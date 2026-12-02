@@ -566,7 +566,7 @@ function renderEmployer(m,f,gross,er){
     <div class="bar" role="img" aria-label="${groups.map(g=>`${g.name} ${Math.round(g.v/er*100)}%`).join(", ")}">${groups.map(g=>`<div style="width:${(g.v/er*100).toFixed(3)}%;background:var(${g.c})" title="${g.name}: ${fmt(g.v)}"></div>`).join("")}</div>
     <div class="bd-list">${groups.map(g=>`${grpRow("er-"+g.k,g.c,g.name,fmt(g.v),pct(g.v),g.lines.length>1)}
       ${g.lines.length>1?g.lines.map(x=>`<div class="bd-row sub"><span></span><span>${esc(x.name)}</span><span class="num">${fmt(x.v)}</span><span class="num pct">${pct(x.v)}</span></div>`).join(""):""}</div>`).join("")}</div>
-    <p class="note" style="margin:8px 0 0">Payroll taxes are estimated: your employer matches your Social Security and Medicare and pays federal unemployment. ${T.suta>0?(T.sutaEst?"Ohio unemployment uses the rate from your nearest year with a statement amount.":"Ohio unemployment comes from your employer statement."):"Ohio unemployment isn't included until you add amounts from your employer statement (All years → Total comp)."} Life insurance's taxable value (W2 GRP LF INS) is counted the way your employer's statement does it, even though Basic life already covers what the policy costs, so life insurance shows up twice.</p>
+    <p class="note" style="margin:8px 0 0">Payroll taxes are estimated: your employer matches your Social Security and Medicare and pays federal unemployment. ${T.suta>0?(T.sutaEst?"Ohio unemployment uses the rate from your nearest year with a statement amount.":"Ohio unemployment comes from your employer statement."):"Ohio unemployment isn't included until you add amounts from your employer statement (History → Pay → Total comp)."} Life insurance's taxable value (W2 GRP LF INS) is counted the way your employer's statement does it, even though Basic life already covers what the policy costs, so life insurance shows up twice.</p>
     </div><div class="tc"><div><small>Total compensation</small><small>Gross ${fmt(gross)} + employer ${fmt(er)}</small></div><b class="num">${fmt(r2(gross+er))}</b></div>${hasEst(m.ys)?`<p class="estnote">${estNote()}</p>`:""}`;
 }
 
@@ -1220,7 +1220,7 @@ function renderSsBen(){
   const{E,cur,last,fut,base,idx,calc,bmode,typB,noBonus,custom}=ssPlan();
   $("sbBon").querySelectorAll("[data-bm]").forEach(b=>b.setAttribute("aria-pressed",String(!custom&&b.dataset.bm===bmode)));
   $("sbBonNote").textContent=custom?`Using the ${fmt0(fut)} you typed. Pick a choice above to go back to the automatic amount.`:
-    `${fmt0(noBonus)} without a bonus${typB?` + ${bmode==="every"?`a ${fmt0(typB)} bonus`:bmode==="some"?`half of a ${fmt0(typB)} bonus (${fmt0(typB/2)})`:"no bonus"}`:""} = ${fmt0(fut)} a year. The typical bonus comes from ${(state.settings.rt||{}).bonus!=null?"Paychecks to retirement":vcpTypical()?"your bonus history (All years → Pay → Bonus)":"Paychecks to retirement (your average over the last 3 years)"}.`;
+    `${fmt0(noBonus)} without a bonus${typB?` + ${bmode==="every"?`a ${fmt0(typB)} bonus`:bmode==="some"?`half of a ${fmt0(typB)} bonus (${fmt0(typB/2)})`:"no bonus"}`:""} = ${fmt0(fut)} a year. The typical bonus comes from ${(state.settings.rt||{}).bonus!=null?"Paychecks to retirement":vcpTypical()?"your bonus history (History → Pay → Bonus)":"Paychecks to retirement (your average over the last 3 years)"}.`;
   [["sbLast",last],["sbEarn",fut]].forEach(([id,v])=>{const el=$(id);if(document.activeElement!==el)el.value=String(v)});
   const R=calc(last),R0=calc(Math.min(last,cur)),add=Math.floor(R.pia)-Math.floor(R0.pia);
   const at=mo=>{const d=mo-fraM;const f=d<0?(-d<=36?1+d*5/900:1-0.2-(-d-36)*5/1200):1+Math.min(d,70*12-fraM)*(2/3)/100;return Math.floor(R.pia*f)};
@@ -1229,7 +1229,7 @@ function renderSsBen(){
   $("sbStats").innerHTML=`<div class="stat"><small>At full retirement age (${Math.floor(fraM/12)})</small><b>${fmt0(Math.floor(R.pia))}</b><small>a month, in today's dollars</small></div>
     <div class="stat"><small>Working through ${last} adds</small><b>+${fmt0(add)}</b><small>a month, vs. stopping after ${cur}${!hasRec&&R0.n<35?`. Likely too high: years before your stubs count as $0 until you add your SSA record`:""}</small></div>`;
   $("sbTbl").innerHTML=`<thead><tr><th>Start at</th><th class="n">Per month</th><th class="n">Per year</th><th class="n">vs full age</th></tr></thead><tbody>`+ages.map(a=>{const v=at(a*12);return`<tr${a*12===fraM?' class="sec"':""}><td>${a}${a*12===fraM?" (full)":""}</td><td class="n">${fmt0(v)}</td><td class="n">${fmt0(v*12)}</td><td class="n">${a*12===fraM?"—":(v>=R.pia?"+":"−")+Math.abs(Math.round((v/R.pia-1)*100))+"%"}</td></tr>`}).join("")+"</tbody>";
-  $("sbNote").textContent=`Estimate in today's dollars, the way the SSA figures it: your highest 35 years of earnings, each raised to ${AWI_Y} wage levels, averaged per month (${fmt0(R.A)}), then the benefit formula (90% / 32% / 15% at ${fmt0(BEND[0])} and ${fmt0(BEND[1])}). ${R.n} years with earnings, including future ones; only the best 35 count${hasRec?"":"; add your SSA record (All years → Taxes → SS record) to include years before your stubs, otherwise they count as zero"}. Future years use ${fmt0(Math.min(fut,base))} a year through ${last}. Starting before full retirement age is reduced for life; each year you wait past it adds 8%. Not counted: spousal benefits, the earnings test if you work while collecting before full age, and future cost-of-living raises (the SSA adds those every year).`;
+  $("sbNote").textContent=`Estimate in today's dollars, the way the SSA figures it: your highest 35 years of earnings, each raised to ${AWI_Y} wage levels, averaged per month (${fmt0(R.A)}), then the benefit formula (90% / 32% / 15% at ${fmt0(BEND[0])} and ${fmt0(BEND[1])}). ${R.n} years with earnings, including future ones; only the best 35 count${hasRec?"":"; add your SSA record (SS record, below) to include years before your stubs, otherwise they count as zero"}. Future years use ${fmt0(Math.min(fut,base))} a year through ${last}. Starting before full retirement age is reduced for life; each year you wait past it adds 8%. Not counted: spousal benefits, the earnings test if you work while collecting before full age, and future cost-of-living raises (the SSA adds those every year).`;
   /* step-by-step breakdown with the person's own numbers */
   {const used=R.top.filter(x=>x.v>0),past=used.filter(x=>!x.fut),futN=used.filter(x=>x.fut).length,tot=R.top.reduce((a,x)=>a+x.v,0),zeros=35-used.length;
     const A=R.A,[b1,b2]=BEND,p1=Math.min(A,b1),p2=Math.max(0,Math.min(A,b2)-b1),p3=Math.max(0,A-b2),raw=.9*p1+.32*p2+.15*p3;
@@ -1443,6 +1443,49 @@ function yearTable(id,rows,cols){const el=$(id);if(!el)return;const br=[...rows]
 const legend=items=>items.map(([c,l,cls])=>`<span><i class="sw${cls?" "+cls:""}" style="background:var(${c})"></i>${l}</span>`).join("");
 const openBtn=y=>` <button class="linkbtn" data-open="${y}">Open ${y} →</button>`;
 
+/* Social Security earnings record: lives in Plan next to the benefit and the cap */
+function renderSsRec(){
+  const sec=document.querySelector('section[data-k="yoyEarn"]');if(state.tab!=="plan"){sec.hidden=true;return}
+  const years=[...new Set(state.stubs.map(s=>Number(s.payDate.slice(0,4))))].sort((a,b)=>a-b),rows=years.map(yoyRow).filter(Boolean);if(!rows.length){sec.hidden=true;return}
+  sec.hidden=false;const proj=new Set(rows.filter(r=>r.proj).map(r=>r.y)),Y=rows.map(r=>r.y),sel=rows.find(r=>r.y===state.ssSel);
+  {const E=new Map(rows.map(r=>{const m=r.m,f=r.proj?"proj":"ytd",L=limFor(r.y);
+      const w=r2(m.val(i=>i.sec==="earnings"||i.sec==="taxable",f)-m.val(isSec125,f));
+      return[r.y,{w,ss:Math.min(w,L.ssBase),cap:L.ssBase,ssT:m.val(isSS,f),mdT:m.val(isMedi,f)}]}));const e=r=>E.get(r.y);
+    barChart($("yoyEarn"),{years:Y,proj,series:[{c:"--c-ret",vals:rows.map(r=>e(r).ss)}],marker:rows.map(r=>e(r).cap),aria:"Social Security wages by year with the yearly cap"});
+    $("yoyEarnLeg").innerHTML=legend([["--c-ret","Social Security wages"],["--amber","Yearly cap","tick"]]);
+    const es=sel&&E.get(sel.y);
+    $("yoyEarnD").innerHTML=es?`<b>${sel.y}</b> · Social Security wages ${fmt0(es.ss)} · ${(es.ss/es.cap*100).toFixed(0)}% of the ${fmt0(es.cap)} cap · Social Security tax ${fmt0(es.ssT)}`:"Earnings Social Security credits you with each year. Compare with the earnings record on your statement at ssa.gov.";
+    const REC=(state.settings.ssa||{}).rec||{},hasRec=Object.keys(REC).length>0,rv=r=>REC[r.y]?REC[r.y][0]:null;
+    const dif=r=>rv(r)==null||r.proj?null:rv(r)-e(r).ss;
+    const noteOf=r=>{const d=dif(r);if(d==null)return r.proj&&rv(r)==null?"":"";if(Math.abs(d)<=2)return"Match";if(d>0)return rv(r)>=e(r).cap-1?"Capped":"Other earnings";return"Check this"};
+    const SP=ssPlan(),TOP=SP.calc(SP.last),used=new Set(TOP.top.filter(x=>!x.fut&&x.v>0).map(x=>x.y)),futN=TOP.top.filter(x=>x.fut).length;
+    const ixv=y=>SP.E[y]?SP.E[y].v*SP.idx(+y):null;
+    yearTable("tbEarn",rows,[["Wage-indexed",r=>ixv(r.y),"$"]].concat(hasRec?[["SSA record",r=>rv(r),"$","sum"],["Difference",r=>dif(r),"$pm"],["Note",r=>noteOf(r),"txt"]]:[]).concat([["SS wages",r=>e(r).ss,"$","sum"],["Cap",r=>e(r).cap,"$"],["Of cap",r=>e(r).ss/e(r).cap,"%"],["Medicare wages",r=>e(r).w,"$","sum"],["SS tax",r=>e(r).ssT,"$","sum"],["Medicare tax",r=>e(r).mdT,"$","sum"]]));
+    $("tbEarn").querySelectorAll("tbody tr[data-y]").forEach(tr=>tr.classList.toggle("top35",used.has(+tr.dataset.y)));
+    {const pastN=used.size,low=TOP.top.filter(x=>x.v>0).slice(-1)[0],thin=TOP.top.filter(x=>x.v>0).length<35;
+      $("ssTop").innerHTML=`<p class="note top35note"><span class="t35key"></span>Highlighted: the years in your highest 35, the ones your benefit estimate uses. `+
+        `${pastN} ${pastN===1?"year":"years"} so far${futN?` + ${futN} future ${futN===1?"year":"years"} at ${fmt0(Math.min(SP.fut,SP.base))} through ${SP.last}`:""}. `+
+        (thin?`Only ${TOP.top.filter(x=>x.v>0).length} years have earnings, so $0 years fill the rest; every added year of work replaces a zero. `:low?`Lowest year that counts: ${low.fut?`future years (${fmt0(low.v)})`:`${low.y} (${fmt0(low.v)} wage-indexed)`}. A new year only raises your benefit if it beats that. `:"")+
+        `Wage-indexed = that year's Social Security wages raised to ${AWI_Y} wage levels, which is how Social Security ranks them.`+(SP.hasAge?"":" Set your age in Plan to include future working years.")+
+        (hasRec?"":" Add your SSA record to include years before your stubs.")+`</p>`}
+    {const t=$("tbEarn");t.querySelectorAll("tbody tr").forEach(tr=>{const c=[...tr.cells].find(x=>x.textContent==="Check this");if(c)c.classList.add("warn")})}
+    /* every year of earnings in one list: the SSA record where entered, otherwise stubs (box 3 / box 5 plus business profit) */
+    {const cur=+todayISO.slice(0,4),all=[...new Set([...Object.keys(REC),...Object.keys(SP.E)].map(Number))].filter(y=>(SP.E[y]&&SP.E[y].v>0)||REC[y]).sort((a,b)=>b-a);
+      const medOf=y=>{if(REC[y])return REC[y][1]!=null?REC[y][1]:REC[y][0];if(!yearStubs(y).length)return null;const m=model(y),se=+taxIn(y).seProfit||0;
+        return m.val(i=>i.sec==="earnings"||i.sec==="taxable","proj")-m.val(isSec125,"proj")+(se>=400?se*.9235:0)};
+      const ssOf=y=>SP.E[y]?SP.E[y].v:REC[y][0],tag=y=>REC[y]?"":SP.E[y]&&SP.E[y].proj&&y>=cur?' <small class="muted">so far</small>':' <small class="muted">stubs</small>';
+      const inTop=all.filter(y=>used.has(y)).length,sum=all.reduce((a,y)=>a+ssOf(y),0);
+      $("ssaOld").innerHTML=all.length?`<div class="er-head" style="margin-top:14px"><h3>Every year</h3><span class="bd-sub" style="margin:0">${fmt0(sum)} over ${all.length} years · ${inTop} in your top 35</span></div>
+        <div class="tbl-wrap"><table class="everyyr"><thead><tr><th>Year</th><th class="n">Indexed</th><th class="n">SS wages</th><th class="n">Medicare</th></tr></thead><tbody>${all.map(y=>`<tr${used.has(y)?' class="top35"':""}><td>${y}${tag(y)}</td><td class="n">${fmt0(ixv(y))}</td><td class="n">${fmt0(ssOf(y))}</td><td class="n">${medOf(y)==null?"—":fmt0(medOf(y))}</td></tr>`).join("")}</tbody></table></div>
+        <p class="note" style="margin:6px 0 0">From your SSA record where you've entered it; years marked "stubs" come from your pay stubs (W-2 box 3 and 5, plus business profit)${hasRec?"":". Add your SSA record below to fill in the years before your stubs"}. Highlighted rows are the 35 years your benefit is figured from.</p>`:""}
+    {const P=(state.settings.ssa||{}).paid||{},has=["youSS","erSS","youMd","erMd"].some(k=>P[k]>0);
+      $("ssaPaid").innerHTML=has?`<div class="er-head" style="margin-top:14px"><h3>Lifetime taxes paid in, per SSA</h3></div><div class="statline">
+        <div class="stat"><small>Social Security</small><b>${fmt0((P.youSS||0)+(P.erSS||0))}</b><small>${fmt0(P.youSS||0)} you + ${fmt0(P.erSS||0)} employers</small></div>
+        <div class="stat"><small>Medicare</small><b>${fmt0((P.youMd||0)+(P.erMd||0))}</b><small>${fmt0(P.youMd||0)} you + ${fmt0(P.erMd||0)} employers</small></div></div>`:""}
+    const yrs=rows.filter(r=>!r.proj&&!r.partial);
+    $("yoyEarnNote").textContent=`From your stubs: gross pay plus taxable benefits, minus health, dental, vision, HSA and FSA deductions (W-2 boxes 3 and 5). Always as paid, even with After inflation on, so it matches your Social Security statement.${rows.some(r=>r.proj)?" The current year is projected.":""}${rows.some(r=>r.partial)?" Partial years are missing stubs.":""} ${hasRec?" SSA record: Match is within $2; Capped means the SSA counts only up to that year's cap (for example when two employers each took Social Security); Other earnings is income the SSA has beyond these stubs, such as self-employment; Check this means the SSA shows less than your stubs, which may need a correction with the SSA.":` Years before ${rows[0].y} aren't loaded; add your SSA record below to compare and fill them in.`} Your benefit uses your highest 35 years, adjusted for wage growth (SS benefit, above).`;
+    setSum("yoyEarn",`<strong>${fmt0(yrs.reduce((a,r)=>a+e(r).ss,0))}</strong> credited ${yrs.length?`${yrs[0].y}–${yrs[yrs.length-1].y}`:""}`)}
+}
 function renderYoy(){renderYoyCore();renderVcp();renderBalCards();renderVcpCards()}
 function renderYoyCore(){
   const years=[...new Set(state.stubs.map(s=>Number(s.payDate.slice(0,4))))].sort((a,b)=>a-b);
@@ -1624,43 +1667,7 @@ function renderYoyCore(){
         [...T].reverse().map(t=>`<tr><td>${t.y}${t.y>=cur?'<span class="pj">so far</span>':""}</td><td class="n">${fmt0(t.k)}</td><td class="n">${t.ck!=null?fmt0(t.ck):"—"}</td><td class="n ${t.gk==null?"":t.gk>=0?"up":"down"}">${sg(t.gk)}</td><td class="n">${pct(t.rk)}</td><td class="n">${fmt0(t.h)}</td><td class="n">${t.ch!=null?fmt0(t.ch):"—"}</td><td class="n ${t.gh==null?"":t.gh>=0?"up":"down"}">${sg(t.gh)}</td>${split?`<td class="n">${t.hc!=null?fmt0(t.hc):"—"}</td><td class="n">${t.hi!=null?fmt0(t.hi):"—"}</td><td class="n">${t.hi!=null&&t.h?Math.round(t.hi/t.h*100)+"%":"—"}</td><td class="n">${t.hi!=null?fmt0(t.mv):"—"}</td><td class="n ${t.gi==null?"":t.gi>=0?"up":"down"}">${sg(t.gi)}</td><td class="n">${pct(t.ri)}</td>`:""}<td class="n">${fmt0(t.tot)}</td></tr>`).join("")+"</tbody>";
       $("yoyBalNote").textContent=`Growth = this year's balance − last year's − what went in (you + employer, plus 401(k) loan repayments). Return is growth divided by last year's balance plus half the year's deposits, a standard approximation. A year needs the year before it to show growth. Not counted: 401(k) loans taken out (they lower the balance without being a loss) and fees beyond what the statement shows. HSA growth adds back the spending you enter.${split?" HSA fund growth = invested balance − last year's invested balance − what you moved in; the rest of HSA growth is cash interest. A split year needs the year before it split too.":""}${by.some(y=>y>=cur)?` ${cur} uses deposits so far, so enter your balance as of today.`:""}`;
       setSum("yoyBal",`<strong>${fmt0(last.tot)}</strong> ${last.y>=cur?"now":"at end of "+last.y}`)}}
-  {const E=new Map(rows.map(r=>{const m=r.m,f=r.proj?"proj":"ytd",L=limFor(r.y);
-      const w=r2(m.val(i=>i.sec==="earnings"||i.sec==="taxable",f)-m.val(isSec125,f));
-      return[r.y,{w,ss:Math.min(w,L.ssBase),cap:L.ssBase,ssT:m.val(isSS,f),mdT:m.val(isMedi,f)}]}));const e=r=>E.get(r.y);
-    barChart($("yoyEarn"),{years:Y,proj,series:[{c:"--c-ret",vals:rows.map(r=>e(r).ss)}],marker:rows.map(r=>e(r).cap),aria:"Social Security wages by year with the yearly cap"});
-    $("yoyEarnLeg").innerHTML=legend([["--c-ret","Social Security wages"],["--amber","Yearly cap","tick"]]);
-    const es=sel&&E.get(sel.y);
-    $("yoyEarnD").innerHTML=es?`<b>${sel.y}</b> · Social Security wages ${fmt0(es.ss)} · ${(es.ss/es.cap*100).toFixed(0)}% of the ${fmt0(es.cap)} cap · Social Security tax ${fmt0(es.ssT)}`:"Earnings Social Security credits you with each year. Compare with the earnings record on your statement at ssa.gov.";
-    const REC=(state.settings.ssa||{}).rec||{},hasRec=Object.keys(REC).length>0,rv=r=>REC[r.y]?REC[r.y][0]:null;
-    const dif=r=>rv(r)==null||r.proj?null:rv(r)-e(r).ss;
-    const noteOf=r=>{const d=dif(r);if(d==null)return r.proj&&rv(r)==null?"":"";if(Math.abs(d)<=2)return"Match";if(d>0)return rv(r)>=e(r).cap-1?"Capped":"Other earnings";return"Check this"};
-    const SP=ssPlan(),TOP=SP.calc(SP.last),used=new Set(TOP.top.filter(x=>!x.fut&&x.v>0).map(x=>x.y)),futN=TOP.top.filter(x=>x.fut).length;
-    const ixv=y=>SP.E[y]?SP.E[y].v*SP.idx(+y):null;
-    yearTable("tbEarn",rows,[["Wage-indexed",r=>ixv(r.y),"$"]].concat(hasRec?[["SSA record",r=>rv(r),"$","sum"],["Difference",r=>dif(r),"$pm"],["Note",r=>noteOf(r),"txt"]]:[]).concat([["SS wages",r=>e(r).ss,"$","sum"],["Cap",r=>e(r).cap,"$"],["Of cap",r=>e(r).ss/e(r).cap,"%"],["Medicare wages",r=>e(r).w,"$","sum"],["SS tax",r=>e(r).ssT,"$","sum"],["Medicare tax",r=>e(r).mdT,"$","sum"]]));
-    $("tbEarn").querySelectorAll("tbody tr[data-y]").forEach(tr=>tr.classList.toggle("top35",used.has(+tr.dataset.y)));
-    {const pastN=used.size,low=TOP.top.filter(x=>x.v>0).slice(-1)[0],thin=TOP.top.filter(x=>x.v>0).length<35;
-      $("ssTop").innerHTML=`<p class="note top35note"><span class="t35key"></span>Highlighted: the years in your highest 35, the ones your benefit estimate uses. `+
-        `${pastN} ${pastN===1?"year":"years"} so far${futN?` + ${futN} future ${futN===1?"year":"years"} at ${fmt0(Math.min(SP.fut,SP.base))} through ${SP.last}`:""}. `+
-        (thin?`Only ${TOP.top.filter(x=>x.v>0).length} years have earnings, so $0 years fill the rest; every added year of work replaces a zero. `:low?`Lowest year that counts: ${low.fut?`future years (${fmt0(low.v)})`:`${low.y} (${fmt0(low.v)} wage-indexed)`}. A new year only raises your benefit if it beats that. `:"")+
-        `Wage-indexed = that year's Social Security wages raised to ${AWI_Y} wage levels, which is how Social Security ranks them.`+(SP.hasAge?"":" Set your age in Plan to include future working years.")+
-        (hasRec?"":" Add your SSA record to include years before your stubs.")+`</p>`}
-    {const t=$("tbEarn");t.querySelectorAll("tbody tr").forEach(tr=>{const c=[...tr.cells].find(x=>x.textContent==="Check this");if(c)c.classList.add("warn")})}
-    /* every year of earnings in one list: the SSA record where entered, otherwise stubs (box 3 / box 5 plus business profit) */
-    {const cur=+todayISO.slice(0,4),all=[...new Set([...Object.keys(REC),...Object.keys(SP.E)].map(Number))].filter(y=>(SP.E[y]&&SP.E[y].v>0)||REC[y]).sort((a,b)=>b-a);
-      const medOf=y=>{if(REC[y])return REC[y][1]!=null?REC[y][1]:REC[y][0];if(!yearStubs(y).length)return null;const m=model(y),se=+taxIn(y).seProfit||0;
-        return m.val(i=>i.sec==="earnings"||i.sec==="taxable","proj")-m.val(isSec125,"proj")+(se>=400?se*.9235:0)};
-      const ssOf=y=>SP.E[y]?SP.E[y].v:REC[y][0],tag=y=>REC[y]?"":SP.E[y]&&SP.E[y].proj&&y>=cur?' <small class="muted">so far</small>':' <small class="muted">stubs</small>';
-      const inTop=all.filter(y=>used.has(y)).length,sum=all.reduce((a,y)=>a+ssOf(y),0);
-      $("ssaOld").innerHTML=all.length?`<div class="er-head" style="margin-top:14px"><h3>Every year</h3><span class="bd-sub" style="margin:0">${fmt0(sum)} over ${all.length} years · ${inTop} in your top 35</span></div>
-        <div class="tbl-wrap"><table class="everyyr"><thead><tr><th>Year</th><th class="n">Indexed</th><th class="n">SS wages</th><th class="n">Medicare</th></tr></thead><tbody>${all.map(y=>`<tr${used.has(y)?' class="top35"':""}><td>${y}${tag(y)}</td><td class="n">${fmt0(ixv(y))}</td><td class="n">${fmt0(ssOf(y))}</td><td class="n">${medOf(y)==null?"—":fmt0(medOf(y))}</td></tr>`).join("")}</tbody></table></div>
-        <p class="note" style="margin:6px 0 0">From your SSA record where you've entered it; years marked "stubs" come from your pay stubs (W-2 box 3 and 5, plus business profit)${hasRec?"":". Add your SSA record below to fill in the years before your stubs"}. Highlighted rows are the 35 years your benefit is figured from.</p>`:""}
-    {const P=(state.settings.ssa||{}).paid||{},has=["youSS","erSS","youMd","erMd"].some(k=>P[k]>0);
-      $("ssaPaid").innerHTML=has?`<div class="er-head" style="margin-top:14px"><h3>Lifetime taxes paid in, per SSA</h3></div><div class="statline">
-        <div class="stat"><small>Social Security</small><b>${fmt0((P.youSS||0)+(P.erSS||0))}</b><small>${fmt0(P.youSS||0)} you + ${fmt0(P.erSS||0)} employers</small></div>
-        <div class="stat"><small>Medicare</small><b>${fmt0((P.youMd||0)+(P.erMd||0))}</b><small>${fmt0(P.youMd||0)} you + ${fmt0(P.erMd||0)} employers</small></div></div>`:""}
-    const yrs=rows.filter(r=>!r.proj&&!r.partial);
-    $("yoyEarnNote").textContent=`From your stubs: gross pay plus taxable benefits, minus health, dental, vision, HSA and FSA deductions (W-2 boxes 3 and 5). Always as paid, even with After inflation on, so it matches your Social Security statement.${rows.some(r=>r.proj)?" The current year is projected.":""}${rows.some(r=>r.partial)?" Partial years are missing stubs.":""} ${hasRec?" SSA record: Match is within $2; Capped means the SSA counts only up to that year's cap (for example when two employers each took Social Security); Other earnings is income the SSA has beyond these stubs, such as self-employment; Check this means the SSA shows less than your stubs, which may need a correction with the SSA.":` Years before ${rows[0].y} aren't loaded; add your SSA record below to compare and fill them in.`} Your benefit uses your highest 35 years, adjusted for wage growth (Plan → SS benefit).`;
-    setSum("yoyEarn",`<strong>${fmt0(yrs.reduce((a,r)=>a+e(r).ss,0))}</strong> credited ${yrs.length?`${yrs[0].y}–${yrs[yrs.length-1].y}`:""}`)}
+
   /* extras */
   const bOther=r=>Math.max(0,yv(r,"bonus")-yv(r,"bonusNet")-yv(r,"bonusTax")-yv(r,"bonus401"));const hasBO=rows.some(r=>bOther(r)>1);
   barChart($("yoyExtra"),{years:Y,proj,series:[{c:"--c-k-p45",vals:V("bonusNet")},{c:"--c-ret",vals:V("bonus401")},{c:"--c-fed",vals:V("bonusTax")}].concat(hasBO?[{c:"--c-other",vals:rows.map(bOther)}]:[]).concat([{c:"--c-fica",vals:V("ot")}]),aria:"Bonuses split into net, 401(k) and taxes, plus overtime, by year"});
@@ -1770,17 +1777,19 @@ document.addEventListener("click",e=>{
   const mt=e.target.closest("#yoyBonusTbl tr[data-multi]");if(mt){const y=+mt.dataset.y;state.bonusOpen=state.bonusOpen||new Set();if(state.bonusOpen.has(y))state.bonusOpen.delete(y);else state.bonusOpen.add(y);
     const op=state.bonusOpen.has(y);mt.classList.toggle("open",op);mt.setAttribute("aria-expanded",String(op));document.querySelectorAll(`#yoyBonusTbl tr.bsub[data-p="${y}"]`).forEach(r=>r.hidden=!op);return}
   const tr=e.target.closest("#yoyTbl tr[data-y], table.ytab tr[data-y]");if(tr){state.year=+tr.dataset.y;setView("year");window.scrollTo(0,0);return}
+  {const c2=e.target.closest('section[data-k="yoyEarn"] .col');if(c2){const y=+c2.dataset.y;state.ssSel=state.ssSel===y?null:y;renderSsRec();return}
+   if(e.target.closest('section[data-k="yoyEarn"] .tog')){setTimeout(renderSsRec,0);return}}
   const col=e.target.closest("#yoyView .col");if(col){const y=+col.dataset.y;state.yoySel=state.yoySel===y?null:y;renderYoy();return}
   if(e.target.closest("#yoyView .tog")){setTimeout(renderYoy,0);return}
   const rb=e.target.closest("#yoyReal [data-real]");if(rb){state.real=rb.dataset.real==="1";setOpen("real",state.real);renderYoy();return}
 });
-const TAB_OF={keep:"taxes",tax:"taxes",w2:"taxes",side:"taxes",ohtax:"taxes",whatif:"plan",bonusEst:"plan",nextyr:"plan",retire:"plan",lastyr:"plan",ssben:"plan",sscap:"plan",add:"stubs"};
+const TAB_OF={yoyEarn:"plan",keep:"taxes",tax:"taxes",w2:"taxes",side:"taxes",ohtax:"taxes",whatif:"plan",bonusEst:"plan",nextyr:"plan",retire:"plan",lastyr:"plan",ssben:"plan",sscap:"plan",add:"stubs"};
 const tabOf=el=>(el.dataset&&el.dataset.tab)||TAB_OF[el.dataset&&el.dataset.k]||"year";
 function setTab(t){if(t===state.tab){window.scrollTo({top:0,behavior:"smooth"});return}state.tab=t;state.view=t==="all"?"all":"year";setOpen("tab",t);render();window.scrollTo(0,0)}
 function setView(v){setTab(v==="all"?"all":"year")}
 $("tabBar").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)setTab(b.dataset.tab)});
 $("stubsBtn").addEventListener("click",()=>setTab(state.tab==="stubs"?"year":"stubs"));
-let rzT;window.addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(state.view==="all")renderYoy()},150)});
+let rzT;window.addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(state.view==="all")renderYoy();if(state.tab==="plan")renderSsRec()},150)});
 
 /* ---------- main render ---------- */
 /* ---------- jump to sections ---------- */
@@ -1788,7 +1797,7 @@ const JUMP_NAMES={home:"At a glance",side:"Side business",ohtax:"Ohio & local",k
   yoyTop:"Summary",yoyRec:"Records",yoyGross:"Pay split",yoyComp:"Total comp",yoyRate:"Base pay",yoyTax:"Tax rates",yoyTfd:"Tax Freedom Day",yoyHour:"Per hour",yoyVcp:"Bonus",
   yoy401:"401(k)",yoySave:"Savings rate",yoyBal:"Balances",yoyHealth:"Health",yoyExtra:"Bonuses",yoyObl:"Loans & support",yoyPto:"Time off",yoyEarn:"SS record",yoyTbl:"Every year"};
 let jumpList=[];
-const YGROUPS=[["pay","Pay",["yoyTop","yoyRec","yoyGross","yoyComp","yoyRate","yoyHour","yoyVcp"]],["tax","Taxes & SS",["yoyTax","yoyTfd","yoyEarn"]],
+const YGROUPS=[["pay","Pay",["yoyTop","yoyRec","yoyGross","yoyComp","yoyRate","yoyHour","yoyVcp"]],["tax","Taxes",["yoyTax","yoyTfd"]],
   ["save","Savings & health",["yoySave","yoyBal","yoy401","yoyHealth"]],["extra","Time off & extras",["yoyPto","yoyExtra","yoyObl"]],["table","Table",["yoyTbl"]]];
 const ygOf=k=>(YGROUPS.find(g=>g[2].includes(k))||YGROUPS[0])[0];
 function applyGroup(){const g=YGROUPS.some(x=>x[0]===state.yg)?state.yg:"pay";
@@ -2232,7 +2241,7 @@ function renderMain(){
   renderCalendar(m,y);renderBreakdown(m);renderChecks(m,y,state.mode==="cur"?chosenCheck(m):null);renderW2(ma,y);renderTax(ma);renderSide(ma,y);renderOhio(ma,y);renderKeep(ma,y);renderMeters(ma);renderWhatIf(ma,y);renderBonusEst(ma,y);renderYearEnd(m,y);renderChanges(m,y);renderHome(m,y);
   {const ny=nextYear();$("nyBox").innerHTML=ny;const sec=document.querySelector('section[data-k="nextyr"]');if(!ny)sec.hidden=true;else{const t=sec.querySelector(".tog span");if(t)t.textContent=`Next year, ${y+1}`}}
   if(tab!=="year"&&tab!=="taxes")$("chkBar").hidden=true;
-  renderRetire();renderLastYr();renderSsBen();
+  renderRetire();renderLastYr();renderSsBen();renderSsRec();
   /* Year in review: only once a year is wrapping up (December on) or over. In the newest year it's a link in At a glance; older years keep the button */
   {const cur=+todayISO.slice(0,4),due=y<cur||+todayISO.slice(5,7)>=12,homeOn=!document.querySelector('section[data-k="home"]').hidden;
    $("yirBar").hidden=tab!=="year"||!due||homeOn;$("yirBtn").innerHTML=`<span aria-hidden="true">✦</span> ${y}${y>=cur?" so far":""} in review`}

@@ -678,26 +678,6 @@ html:not(.rpt) .panel>.phead,html:not(.rpt) summary{cursor:pointer}
       <div class="tbl-wrap"><table class="yt ytab" id="tbPto"></table></div>
       <p class="note" id="yoyPtoNote" style="margin:0"></p>
     </section>
-    <section class="panel" data-k="yoyEarn" style="grid-column:1/-1">
-      <div class="panel-head"><h2>Social Security earnings record</h2></div>
-      <div class="chart" id="yoyEarn"></div><div class="legend-row" id="yoyEarnLeg"></div><p class="yd" id="yoyEarnD"></p><div id="ssTop"></div>
-      <div class="tbl-wrap"><table class="yt ytab" id="tbEarn"></table></div>
-      <p class="note" id="yoyEarnNote" style="margin:6px 0 0"></p>
-      <div id="ssaOld"></div>
-      <div id="ssaPaid"></div>
-      <details class="ohbox" id="ssaBox"><summary>Your SSA earnings record</summary>
-        <p class="note" style="margin:6px 0">From your statement at ssa.gov (Earnings record): one year per line with Taxed Social Security earnings, then Taxed Medicare earnings. You can paste the table straight from the page.</p>
-        <textarea id="ssaIn" rows="6" placeholder="2025 00,000 00,000&#10;2024 00,000 00,000"></textarea>
-        <p class="note" style="margin:10px 0 6px">Estimated total taxes paid, from the same page:</p>
-        <div class="fields">
-          <label class="field" for="ssaYouSS">Social Security, you<input id="ssaYouSS" type="number" inputmode="decimal" min="0"></label>
-          <label class="field" for="ssaErSS">Social Security, employers<input id="ssaErSS" type="number" inputmode="decimal" min="0"></label>
-          <label class="field" for="ssaYouMd">Medicare, you<input id="ssaYouMd" type="number" inputmode="decimal" min="0"></label>
-          <label class="field" for="ssaErMd">Medicare, employers<input id="ssaErMd" type="number" inputmode="decimal" min="0"></label>
-        </div>
-        <button type="button" class="btn small" id="ssaSave" style="margin-top:8px">Save</button>
-      </details>
-    </section>
   </div>
   <section class="panel" data-k="yoyTbl">
     <div class="panel-head"><h2>Every year</h2></div>
@@ -919,6 +899,27 @@ html:not(.rpt) .panel>.phead,html:not(.rpt) summary{cursor:pointer}
   <section class="panel" data-k="sscap">
     <div class="panel-head"><h2>Social Security cap</h2></div>
     <div id="ssCap"></div>
+  </section>
+
+  <section class="panel" data-k="yoyEarn">
+    <div class="panel-head"><h2>Social Security earnings record</h2></div>
+    <div class="chart" id="yoyEarn"></div><div class="legend-row" id="yoyEarnLeg"></div><p class="yd" id="yoyEarnD"></p><div id="ssTop"></div>
+    <div class="tbl-wrap"><table class="yt ytab" id="tbEarn"></table></div>
+    <p class="note" id="yoyEarnNote" style="margin:6px 0 0"></p>
+    <div id="ssaOld"></div>
+    <div id="ssaPaid"></div>
+    <details class="ohbox" id="ssaBox"><summary>Your SSA earnings record</summary>
+      <p class="note" style="margin:6px 0">From your statement at ssa.gov (Earnings record): one year per line with Taxed Social Security earnings, then Taxed Medicare earnings. You can paste the table straight from the page.</p>
+      <textarea id="ssaIn" rows="6" placeholder="2025 00,000 00,000&#10;2024 00,000 00,000"></textarea>
+      <p class="note" style="margin:10px 0 6px">Estimated total taxes paid, from the same page:</p>
+      <div class="fields">
+        <label class="field" for="ssaYouSS">Social Security, you<input id="ssaYouSS" type="number" inputmode="decimal" min="0"></label>
+        <label class="field" for="ssaErSS">Social Security, employers<input id="ssaErSS" type="number" inputmode="decimal" min="0"></label>
+        <label class="field" for="ssaYouMd">Medicare, you<input id="ssaYouMd" type="number" inputmode="decimal" min="0"></label>
+        <label class="field" for="ssaErMd">Medicare, employers<input id="ssaErMd" type="number" inputmode="decimal" min="0"></label>
+      </div>
+      <button type="button" class="btn small" id="ssaSave" style="margin-top:8px">Save</button>
+    </details>
   </section>
 
   <section class="panel" data-k="add">
