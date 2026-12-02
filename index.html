@@ -373,6 +373,8 @@ button.tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .gl{stroke:var(--soft);stroke-width:1}
 .ax{fill:var(--muted);font-size:11px;font-family:var(--f-num)}
 .fl-lab{font-size:11.5px;font-family:var(--f-num);fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}.fl-lab .v{fill:var(--muted)}.fl-lab.mid{font-weight:700;font-size:12.5px}
+.tl-line{fill:none;stroke:var(--c-net);stroke-width:1.4;opacity:.85}.tl-dot{fill:var(--c-net)}.tl-bon{fill:var(--amber)}.tl-sel{fill:none;stroke:var(--ink);stroke-width:2}
+.tl-raise{fill:var(--good)}.tl-k{fill:var(--accent)}.tl-emp{fill:var(--c-state)}.tl-mk{stroke:var(--muted);stroke-width:1;opacity:.35;stroke-dasharray:2 3}
 .race-old{stroke:var(--muted);opacity:.22;fill:none;stroke-width:1.4}.race-prev{stroke:var(--info);fill:none;stroke-width:2;opacity:.9}.race-cur{stroke:var(--accent);fill:none;stroke-width:3}.race-proj{stroke:var(--accent);fill:none;stroke-width:2;stroke-dasharray:5 5;opacity:.7}
 .race-lab{font-size:11px;font-family:var(--f-num);fill:var(--muted)}.race-lab.cur{fill:var(--accent);font-weight:700}.race-lab.prev{fill:var(--info)}
 .race-mk{stroke:var(--ink);stroke-width:1;stroke-dasharray:2 3;opacity:.6}.race-dot{fill:var(--accent)}.race-dot.prev{fill:var(--info)}
@@ -569,6 +571,14 @@ html:not(.rpt) .panel>.phead,html:not(.rpt) summary{cursor:pointer}
       <div class="seg" id="yoyReal" role="group" aria-label="Dollar amounts"><button data-real="0" aria-pressed="true">As paid</button><button data-real="1" aria-pressed="false">After inflation</button></div></div>
     <div class="statline" id="yoyStats"></div>
     <p class="note" id="yoyRealNote" style="margin:0"></p>
+  </section>
+  <section class="panel" data-k="yoyChecks">
+    <div class="panel-head"><h2>Every paycheck</h2>
+      <div class="seg" role="group" aria-label="Measure" id="tlSeg"><button type="button" data-tl="net" aria-pressed="true">Take-home</button><button type="button" data-tl="gross" aria-pressed="false">Gross</button></div></div>
+    <div class="statline" id="tlStats"></div>
+    <div class="chart" id="tlChart"></div>
+    <div class="legend-row" id="tlLeg"></div>
+    <p class="yd" id="tlD"></p>
   </section>
   <section class="panel" data-k="yoyRec">
     <div class="panel-head"><h2>Records and milestones</h2></div>

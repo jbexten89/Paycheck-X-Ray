@@ -116,7 +116,7 @@ let todayISO=isoOf(new Date());
 
 /* ---------- collapsible UI ---------- */
 const CHEV='<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const UI_DEFAULT={yoyBal:true,yearend:true,yoySave:true,ssben:true,retire:true,nextyr:true,sscap:true,bonusEst:true,whatif:true,yoyEarn:true,yoyPto:true,yoyObl:true,yoyRec:true,yoyComp:true,yoyTfd:true,yoyHour:true,yoyGross:true,yoyRate:true,yoyTax:true,yoy401:true,yoyHealth:true,yoyExtra:true,yoyTbl:true,cal:true,gross:true,checks:false,w2:false,tax:true,savings:true,keep:true,race:true,flow:true,add:false,employer:false};
+const UI_DEFAULT={yoyBal:true,yearend:true,yoySave:true,ssben:true,retire:true,nextyr:true,sscap:true,bonusEst:true,whatif:true,yoyEarn:true,yoyPto:true,yoyObl:true,yoyRec:true,yoyComp:true,yoyTfd:true,yoyHour:true,yoyGross:true,yoyRate:true,yoyTax:true,yoy401:true,yoyHealth:true,yoyExtra:true,yoyTbl:true,cal:true,gross:true,checks:false,w2:false,tax:true,savings:true,yoyChecks:true,keep:true,race:true,flow:true,add:false,employer:false};
 let ui={};try{ui=JSON.parse(localStorage.getItem("pxr.ui")||"{}")||{}}catch(e){ui={}}
 const isOpen=k=>k in ui?!!ui[k]:!!UI_DEFAULT[k];
 function setOpen(k,v){ui[k]=v;try{localStorage.setItem("pxr.ui",JSON.stringify(ui))}catch(e){}}
@@ -1443,6 +1443,46 @@ function yearTable(id,rows,cols){const el=$(id);if(!el)return;const br=[...rows]
 const legend=items=>items.map(([c,l,cls])=>`<span><i class="sw${cls?" "+cls:""}" style="background:var(${c})"></i>${l}</span>`).join("");
 const openBtn=y=>` <button class="linkbtn" data-open="${y}">Open ${y} →</button>`;
 
+/* Every paycheck: take-home (or gross) of each check on one timeline, bonuses in amber, with raises, 401(k) changes and employer changes marked */
+function renderTimeline(){
+  const sec=document.querySelector('section[data-k="yoyChecks"]');if(!sec||state.tab!=="all")return;
+  const key=state.tlKey==="gross"?"gross":"net";document.querySelectorAll("#tlSeg [data-tl]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.tl===key)));
+  const E=s=>s.items.filter(i=>i.sec==="earnings").reduce((a,i)=>a+(+i.cur||0),0),val=s=>key==="net"?(s.net?+s.net.cur||0:0):E(s);
+  const all=sortStubs(state.stubs.filter(s=>E(s)>0.005&&val(s)>0)),regs=all.filter(s=>!isExtra(s)),bon=all.filter(isExtra);if(regs.length<2){sec.hidden=true;return}
+  const t=s=>dObj(s.payDate).getTime(),t0=t(all[0]),t1=t(all[all.length-1]);
+  /* events */
+  const ev=yoyEvents(),mk=[];ev.raises.forEach(r=>mk.push({d:r.d,k:"raise",txt:`Raise ${(r.pct*100).toFixed(1)}% (${fmt0(r.from)} → ${fmt0(r.to)})`}));
+  ev.events.filter(e=>/employer/i.test(e.t)).forEach(e=>mk.push({d:e.d,k:"emp",txt:e.t}));
+  {let pr=null;for(const s of regs){const e=E(s),k=s.items.filter(isDefer).reduce((a,i)=>a+i.cur,0),r=e>0?Math.round(k/e*200)/2:null;if(pr!=null&&r!=null&&Math.abs(r-pr)>=0.5)mk.push({d:s.payDate,k:"k",txt:`401(k) ${pr}% → ${r}%`});if(r!=null)pr=r}}
+  const el=$("tlChart"),W=Math.max(320,Math.round(el.clientWidth||640)),H=250,L=46,R=10,T=16,B=44,pw=W-L-R,ph=H-T-B;
+  const regMax=Math.max(...regs.map(val)),cap=regMax*1.3,st=niceStep(cap/4),mx=Math.ceil(cap/st)*st;
+  const X=s=>L+(t(s)-t0)/Math.max(1,t1-t0)*pw,Xd=d=>L+(dObj(d).getTime()-t0)/Math.max(1,t1-t0)*pw,Y=v=>T+ph-Math.min(v,mx)/mx*ph;
+  let g="";for(let k=0;k<=Math.round(mx/st);k++){const v=st*k,yy=Y(v).toFixed(1);g+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" class="gl"/><text x="${L-6}" y="${(+yy+4).toFixed(1)}" class="ax" text-anchor="end">${kfmt(v)}</text>`}
+  const y0=+all[0].payDate.slice(0,4),y1=+all[all.length-1].payDate.slice(0,4),step=W<520?(y1-y0>8?3:2):(y1-y0>12?2:1);
+  for(let yy=y0;yy<=y1;yy++){const x=Xd(`${yy}-01-01`);if(x<L-1)continue;g+=`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${T}" y2="${T+ph}" class="gl" opacity=".5"/>`;if((yy-y0)%step===0)g+=`<text x="${(x+3).toFixed(1)}" y="${H-6}" class="ax">${yy}</text>`}
+  g+=`<path class="tl-line" d="${regs.map((s,i)=>`${i?"L":"M"}${X(s).toFixed(1)} ${Y(val(s)).toFixed(1)}`).join("")}"/>`;
+  const sel=state.tlSel&&all.find(s=>skey(s)===state.tlSel);
+  regs.forEach(s=>g+=`<circle class="tl-dot" cx="${X(s).toFixed(1)}" cy="${Y(val(s)).toFixed(1)}" r="${W<520?1.6:2}"/>`);
+  let lastLab=-1e9;bon.forEach(s=>{const v=val(s),x=X(s).toFixed(1);if(v>mx){g+=`<path class="tl-bon" d="M${x} ${T-6}l5 9h-10z"/>`;if(+x-lastLab>38){g+=`<text x="${x}" y="${T-9}" class="ax" text-anchor="middle" style="font-size:9.5px">${kfmt(v)}</text>`;lastLab=+x}}else g+=`<circle class="tl-bon" cx="${x}" cy="${Y(v).toFixed(1)}" r="${Math.min(7,2.5+v/regMax*2).toFixed(1)}"/>`});
+  /* event marks along the bottom */
+  const by=T+ph+8;mk.forEach(m=>{const x=Xd(m.d);if(x<L-1)return;g+=m.k==="raise"?`<path class="tl-raise" d="M${x.toFixed(1)} ${by-4}l4 7h-8z"/>`:m.k==="k"?`<rect class="tl-k" x="${(x-3).toFixed(1)}" y="${by-3}" width="6" height="6" transform="rotate(45 ${x.toFixed(1)} ${by})"/>`:`<circle class="tl-emp" cx="${x.toFixed(1)}" cy="${by}" r="3.5"/>`});
+  if(sel){const x=X(sel).toFixed(1);g+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${T+ph+12}" class="tl-mk" style="opacity:.8"/><circle class="tl-sel" cx="${x}" cy="${Y(val(sel)).toFixed(1)}" r="6"/>`}
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${all.length} paychecks from ${y0} to ${y1}">${g}<rect id="tlHit" x="${L}" y="0" width="${pw}" height="${H}" fill="transparent" style="cursor:crosshair"/></svg>`;
+  el._tl={all,X,L,pw};
+  const big=regs.reduce((a,s)=>val(s)>val(a)?s:a),bb=bon.length?bon.reduce((a,s)=>val(s)>val(a)?s:a):null,first=regs[0],last=regs[regs.length-1];
+  const word=key==="net"?"take-home":"gross";
+  $("tlStats").innerHTML=`<div class="stat"><small>Checks</small><b>${all.length}</b><small>${regs.length} regular, ${bon.length} extra · ${y0}–${y1}</small></div>
+    <div class="stat"><small>Regular ${word}</small><b>${fmt0(val(first))} → ${fmt0(val(last))}</b><small>${nice(first.payDate)}, ${first.payDate.slice(0,4)} to ${nice(last.payDate)}, ${last.payDate.slice(0,4)}</small></div>
+    ${bb?`<div class="stat"><small>Biggest check</small><b>${fmt0(val(bb))}</b><small>${nice(bb.payDate)}, ${bb.payDate.slice(0,4)}</small></div>`:""}`;
+  $("tlLeg").innerHTML=`<span><i class="sw" style="background:var(--c-net)"></i>Regular checks</span><span><i class="sw" style="background:var(--amber);border-radius:50%"></i>Bonus and extra checks</span><span><i class="sw" style="background:var(--good);clip-path:polygon(50% 0,100% 100%,0 100%)"></i>Raise</span><span><i class="sw" style="background:var(--accent);transform:rotate(45deg) scale(.75)"></i>401(k) change</span>${mk.some(m=>m.k==="emp")?`<span><i class="sw" style="background:var(--c-state);border-radius:50%"></i>Employer change</span>`:""}`;
+  if(sel){const notes=mk.filter(m=>m.d===sel.payDate).map(m=>m.txt),regPrev=regs.filter(s=>s.payDate<sel.payDate).pop();
+    $("tlD").innerHTML=`<b>${nice(sel.payDate)}, ${sel.payDate.slice(0,4)}</b>${isExtra(sel)?" · extra check":""} · Take-home ${fmt(sel.net?sel.net.cur:0)} · Gross ${fmt(E(sel))}`+(regPrev&&!isExtra(sel)?` · ${val(sel)>=val(regPrev)?"+":"−"}${fmt(Math.abs(val(sel)-val(regPrev)))} vs the check before`:"")+(notes.length?` · ${notes.map(esc).join(" · ")}`:"")+` <button type="button" class="linkbtn" data-open="${sel.payDate.slice(0,4)}" data-key="${skey(sel)}">Open this check</button>`}
+  else $("tlD").textContent=`Tap the chart to see any check. Bonus checks taller than the chart show as ▲ with their amount. ${mk.filter(m=>m.k==="raise").length} raises and ${mk.filter(m=>m.k==="k").length} 401(k) changes are marked along the bottom.`;
+  setSum("yoyChecks",`<strong>${all.length}</strong> checks since ${y0}`);
+}
+$("tlSeg").addEventListener("click",e=>{const b=e.target.closest("[data-tl]");if(!b)return;state.tlKey=b.dataset.tl;renderTimeline()});
+$("tlChart").addEventListener("click",e=>{const r=e.target.closest("#tlHit");if(!r)return;const o=$("tlChart")._tl;if(!o)return;const svg=r.ownerSVGElement,bb=svg.getBoundingClientRect(),vb=svg.viewBox.baseVal,x=(e.clientX-bb.left)*vb.width/bb.width;
+  let best=null,bd=1e9;for(const s of o.all){const d=Math.abs(o.X(s)-x);if(d<bd){bd=d;best=s}}if(best){state.tlSel=skey(best);renderTimeline()}});
 /* Social Security earnings record: lives in Plan next to the benefit and the cap */
 function renderSsRec(){
   const sec=document.querySelector('section[data-k="yoyEarn"]');if(state.tab!=="plan"){sec.hidden=true;return}
@@ -1486,7 +1526,7 @@ function renderSsRec(){
     $("yoyEarnNote").textContent=`From your stubs: gross pay plus taxable benefits, minus health, dental, vision, HSA and FSA deductions (W-2 boxes 3 and 5). Always as paid, even with After inflation on, so it matches your Social Security statement.${rows.some(r=>r.proj)?" The current year is projected.":""}${rows.some(r=>r.partial)?" Partial years are missing stubs.":""} ${hasRec?" SSA record: Match is within $2; Capped means the SSA counts only up to that year's cap (for example when two employers each took Social Security); Other earnings is income the SSA has beyond these stubs, such as self-employment; Check this means the SSA shows less than your stubs, which may need a correction with the SSA.":` Years before ${rows[0].y} aren't loaded; add your SSA record below to compare and fill them in.`} Your benefit uses your highest 35 years, adjusted for wage growth (SS benefit, above).`;
     setSum("yoyEarn",`<strong>${fmt0(yrs.reduce((a,r)=>a+e(r).ss,0))}</strong> credited ${yrs.length?`${yrs[0].y}–${yrs[yrs.length-1].y}`:""}`)}
 }
-function renderYoy(){renderYoyCore();renderVcp();renderBalCards();renderVcpCards()}
+function renderYoy(){renderYoyCore();renderTimeline();renderVcp();renderBalCards();renderVcpCards()}
 function renderYoyCore(){
   const years=[...new Set(state.stubs.map(s=>Number(s.payDate.slice(0,4))))].sort((a,b)=>a-b);
   const rows=years.map(yoyRow).filter(Boolean);if(!rows.length)return;
@@ -1795,9 +1835,9 @@ let rzT;window.addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout((
 /* ---------- jump to sections ---------- */
 const JUMP_NAMES={home:"At a glance",side:"Side business",ohtax:"Ohio & local",race:"YTD race",flow:"Money flow",keep:"Next dollar",changes:"What changed",lastyr:"Final year",yearend:"Year-end",cal:"Calendar",gross:"Where it went",checks:"Stub checks",w2:"W-2",tax:"Withholding",savings:"Savings",whatif:"What if",bonusEst:"Bonus",nextyr:"Next year",retire:"Retirement",ssben:"SS benefit",sscap:"SS cap",add:"Add stubs",
   yoyTop:"Summary",yoyRec:"Records",yoyGross:"Pay split",yoyComp:"Total comp",yoyRate:"Base pay",yoyTax:"Tax rates",yoyTfd:"Tax Freedom Day",yoyHour:"Per hour",yoyVcp:"Bonus",
-  yoy401:"401(k)",yoySave:"Savings rate",yoyBal:"Balances",yoyHealth:"Health",yoyExtra:"Bonuses",yoyObl:"Loans & support",yoyPto:"Time off",yoyEarn:"SS record",yoyTbl:"Every year"};
+  yoy401:"401(k)",yoySave:"Savings rate",yoyBal:"Balances",yoyHealth:"Health",yoyExtra:"Bonuses",yoyObl:"Loans & support",yoyPto:"Time off",yoyEarn:"SS record",yoyChecks:"Every check",yoyTbl:"Every year"};
 let jumpList=[];
-const YGROUPS=[["pay","Pay",["yoyTop","yoyRec","yoyGross","yoyComp","yoyRate","yoyHour","yoyVcp"]],["tax","Taxes",["yoyTax","yoyTfd"]],
+const YGROUPS=[["pay","Pay",["yoyTop","yoyChecks","yoyRec","yoyGross","yoyComp","yoyRate","yoyHour","yoyVcp"]],["tax","Taxes",["yoyTax","yoyTfd"]],
   ["save","Savings & health",["yoySave","yoyBal","yoy401","yoyHealth"]],["extra","Time off & extras",["yoyPto","yoyExtra","yoyObl"]],["table","Table",["yoyTbl"]]];
 const ygOf=k=>(YGROUPS.find(g=>g[2].includes(k))||YGROUPS[0])[0];
 function applyGroup(){const g=YGROUPS.some(x=>x[0]===state.yg)?state.yg:"pay";
