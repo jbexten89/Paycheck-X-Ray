@@ -118,7 +118,6 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 @media (min-width:760px){#bdStats{grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,1fr))}}
 .stat{display:flex;flex-direction:column;gap:1px}
 .srate{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;padding-bottom:4px;border-bottom:1px solid var(--line,#23262d)}.srate .note{grid-column:1/-1}
-.ny-h{margin:8px 0 0;font-size:15px;font-weight:600}
 .stat b{font-family:var(--f-num);font-size:24px;font-weight:600;letter-spacing:-.01em}
 .stat small{color:var(--muted);font-size:12.5px}
 
@@ -838,6 +837,7 @@ html:not(.rpt) .panel>.phead,html:not(.rpt) summary{cursor:pointer}
       <label class="field" for="wiDen">Dental $ per check<input id="wiDen" type="number" inputmode="decimal" step="0.01" min="0"></label>
       <label class="field" for="wiVis">Vision $ per check<input id="wiVis" type="number" inputmode="decimal" step="0.01" min="0"></label>
     </div>
+    <div id="wiLy"></div>
     <p class="note" id="wiBase" style="margin:0"></p>
     <div class="tbl-wrap"><table id="wiTbl"></table></div>
     <div id="wiYear"></div>
