@@ -872,7 +872,13 @@ function renderMeters(m){
     m.remaining===0?(hY>hLim+0.5?`<b>Year finished ${fmt0(hY-hLim)} over the limit.</b>`:(hLim-hY>1?`Year finished ${fmt0(hLim-hY)} under the limit.`:`Hit the limit exactly.`)):hP>hLim+0.5?`<b>Projected ${fmt0(hP-hLim)} over the limit.</b> Lower it by about ${fmt0(-extraPer)} per check.`:hLim-hP>1?`Room left: ${fmt0(hLim-hP)}. Adding about <b class="num">${fmt0(extraPer)}</b> per check (about <b class="num">${fmt0(hC+extraPer)}</b> total) would fill it.`:`On pace to hit the limit exactly.`,
     `${fam?"Family":"Self-only"} limit${age>=55?" plus the age-55 catch-up":""}. Employer deposits count toward it.`];
   {const rl=rothCatchLine(rothCatch(state.year),kP);if(rl)kLines.push(rl)}
-  $("meters").innerHTML=meter("",rothY?"401(k), your contributions (pre-tax + Roth)":"401(k), your contributions",kY,kP,kLim,kLines,catchUp)+(hsaItems.length?meter("hsa","HSA",hY,hP,hLim,hLines,age>=55?LIM.hsaCatch:0):"")+k401Total(m,catchUp);
+  const sr=(mm,w)=>{const g=mm.val(i=>i.sec==="earnings",w);if(!(g>0))return null;const k=mm.val(isDefer,w),h=mm.val(isHSA,w),ek=mm.val(isErRet,w),eh=mm.val(isHSAer,w);return{g,you:k+h,emp:ek+eh,k,h,ek,eh}};
+  const R=sr(m,m.remaining?"proj":"ytd"),pm=state.stubs.some(x=>x.payDate.startsWith(String(state.year-1)))?model(state.year-1):null,P=pm?sr(pm,"ytd"):null;
+  const pc=(a,g)=>(a/g*100).toFixed(1)+"%";
+  const rate=R?`<div class="srate"><div class="stat"><small>You save${m.remaining?", projected":""}</small><b>${pc(R.you,R.g)}</b><small>${fmt0(R.you)} of ${fmt0(R.g)} gross${P?` · ${state.year-1}: ${pc(P.you,P.g)}`:""}</small></div>
+    <div class="stat"><small>With employer money</small><b>${pc(R.you+R.emp,R.g)}</b><small>${fmt0(R.you+R.emp)} in all${P?` · ${state.year-1}: ${pc(P.you+P.emp,P.g)}`:""}</small></div>
+    <p class="note" style="margin:0">You: 401(k) ${fmt0(R.k)}${R.h?`, HSA ${fmt0(R.h)}`:""}. Employer: retirement ${fmt0(R.ek)}${R.eh?`, HSA ${fmt0(R.eh)}`:""}. Share of gross pay, bonuses included. Each extra 1% of pay to your 401(k) is about ${fmt0(R.g/100)} a year.</p></div>`:"";
+  $("meters").innerHTML=rate+meter("",rothY?"401(k), your contributions (pre-tax + Roth)":"401(k), your contributions",kY,kP,kLim,kLines,catchUp)+(hsaItems.length?meter("hsa","HSA",hY,hP,hLim,hLines,age>=55?LIM.hsaCatch:0):"")+k401Total(m,catchUp);
   setSum("savings",`401(k) <strong>${fmt0(k401Sum)}</strong> total`+(hsaItems.length?` · HSA `+(hP>hLim+0.5?`<span class="warn">${fmt0(hP-hLim)} over</span>`:`<strong>${fmt0(Math.max(0,hLim-hP))}</strong> room left`):""));
 }
 
@@ -1245,14 +1251,61 @@ function nextYear(){
       hP>hLim+0.5?`<b>Projected ${fmt0(hP-hLim)} over the limit.</b> Lower it to about ${fmt(hNeed)} per check.`:hLim-hP>1?`Room left: ${fmt0(hLim-hP)}. To fill it, set about <b class="num">${fmt(hNeed)}</b> per check.`:"On pace to hit the limit exactly.",
       `${fam?"Family":"Self-only"} limit ${fmt0(hLim-hc)}${hc?` plus the ${fmt0(hc)} age-55 catch-up`:""}. Employer deposits count toward it.`];
     out+=meter("hsa",`HSA in ${ny}`,0,hP,hLim,hLines,hc,true)}
+  const fc=firstCheck(M,y,ny,raise,n);
   return`<div class="nextyr"><div class="er-head"><span class="bd-sub" style="margin:0">${ny}, at today's settings</span>
     <label class="field" style="flex-direction:row;align-items:center;gap:8px">Raise <input id="nyRaise" type="number" inputmode="decimal" step="0.5" min="0" max="50" value="${+state.settings.nextRaise||0}" style="width:64px"> %</label>
     ${s.items.some(isHSA)?`<label class="field" style="flex-direction:row;align-items:center;gap:8px">HSA $ <input id="nyHsa" type="number" inputmode="decimal" step="1" min="0" value="${state.settings.nextHsa!=null&&state.settings.nextHsa!==""?+state.settings.nextHsa:r2(s.items.filter(isHSA).reduce((a,i)=>a+i.cur,0))}" style="width:84px"> per check</label>`:""}</div>
     <p class="bd-sub" style="margin:0">Starts from your ${nice(s.payDate)} check: same 401(k) %, the HSA amount above, and this year's employer HSA deposits. Clear the HSA box to go back to your current amount.</p>
+    ${fc}
     <div class="grid2">${out}</div></div>`;
 }
+/* First check of next year: the latest regular check carried into next year's brackets, raise, 401(k) %, HSA and premiums */
+function firstCheck(M,y,ny,raise,nPay){
+  const s=M.reg;if(!s||!s.net)return"";
+  const sum=p=>r2(s.items.filter(p).reduce((a,i)=>a+(+i.cur||0),0));
+  const {E,T,b}=wiBasis(s);if(!(E>0))return"";
+  const D=sum(isPreRet),H=sum(isHSA),fed=sum(isFed),fica=sum(isSS),med=sum(isMedi);
+  const pre=sum(i=>i.sec==="pretax"),post=sum(i=>i.sec==="posttax"),sec125=sum(isSec125),other125=r2(sec125-H);
+  const W=r2(E+T-pre),st=s.items.filter(isStateLocal),stT=r2(st.reduce((a,i)=>a+i.cur,0));
+  const ins=re=>sum(i=>isHealthEE(i)&&re.test(i.label)),mN=ins(/MED/i),dN=ins(/DENT/i),vN=ins(/VIS/i);
+  const o=state.settings.ny||{},v=(k,d)=>o[k]!=null&&isFinite(+o[k])?+o[k]:d;
+  const kNow=b?D/b*100:0,kPct=v("k",Math.round(kNow*100)/100);
+  const hSet=state.settings.nextHsa,H2=hSet!=null&&hSet!==""&&isFinite(+hSet)?r2(+hSet):H;
+  const mW=v("med",mN),dW=v("den",dN),vW=v("vis",vN),dIns=r2(mW+dW+vW-mN-dN-vN);
+  const L=limFor(y),LN=limFor(ny),per=26;
+  const brk=(B,t)=>{let tax=0,lo=0;for(const[hi,r]of B){if(t<=lo)break;tax+=(Math.min(t,hi)-lo)*r;lo=hi}return tax};
+  /* find the yearly amount your W-4 and the standard deduction take off, so this year's brackets give this check's withholding */
+  let lo=-200000,hi=200000;for(let k=0;k<80;k++){const mid=(lo+hi)/2;if(brk(L.br,Math.max(0,W*per-mid))/per>fed)lo=mid;else hi=mid}
+  const adj=(lo+hi)/2,calOK=fed>0.5&&Math.abs(brk(L.br,Math.max(0,W*per-adj))/per-fed)<1,adjN=adj+((LN.std||0)-(L.std||0));
+  const E2=r2(E*(1+raise)),b2=r2(b-E+E2),D2=r2(b2*kPct/100);
+  const pre2=r2(pre-D+D2-H+H2+dIns),W2=r2(E2+T-pre2),sw2=r2(E2+T-(other125+H2+dIns));
+  const fed2=r2(calOK?brk(LN.br,Math.max(0,W2*per-adjN))/per:(W?fed*W2/W:0));
+  const fica2=r2(sw2*.062),med2=r2(sw2*.0145),st2=st.map(i=>({l:i.label,a:i.cur,b:W>0?r2(i.cur*W2/W):i.cur}));
+  const netCalc=r2(E-pre-post-fed-fica-med-stT),drift=r2(s.net.cur-netCalc),net=s.net.cur;
+  const net2=r2(E2-pre2-post-fed2-fica2-med2-st2.reduce((a,x)=>a+x.b,0)+drift);
+  const capped=Math.abs(fica-(E+T-sec125)*.062)>1;
+  const rows=[["Gross pay",E,E2,1],["401(k)",D,D2],H||H2?["HSA",H,H2]:null,mN||mW?["Medical",mN,mW]:null,dN||dW?["Dental",dN,dW]:null,vN||vW?["Vision",vN,vW]:null,
+    ["Federal income tax",fed,fed2],["Social Security",fica,fica2],["Medicare",med,med2],...st2.map(x=>[esc(x.l),x.a,x.b]),post>0.004?["After-tax deductions",post,post]:null].filter(Boolean);
+  const dc=(a,b2,good)=>{const d=r2(b2-a);if(Math.abs(d)<0.005)return'<td class="n"></td>';const up=good?d>0:d<0;return`<td class="n ${good==null?"":up?"up":"down"}">${d>0?"+":"−"}${fmt(Math.abs(d)).slice(1)}</td>`};
+  const inp=(id,lab,val,step)=>`<label class="field" for="${id}">${lab}<input id="${id}" type="number" inputmode="decimal" step="${step}" min="0" value="${+(+val).toFixed(2)}"></label>`;
+  const why=[];
+  if(calOK&&Math.abs(fed2-fed*(W2/(W||1)))>0.5)why.push(`${ny} brackets and standard deduction move federal tax by about ${fmt(Math.abs(r2(fed2-(W?fed*W2/W:0))))} a check`);
+  if(capped)why.push(`your ${nice(s.payDate)} check had little or no Social Security because you passed the ${fmt0(L.ssBase)} cap; it starts again in January`);
+  if(Math.abs(dIns)>0.004)why.push(`new premiums take ${fmt(Math.abs(dIns))} ${dIns>0?"more":"less"} per check, before tax`);
+  return`<h3 class="ny-h">Your first ${ny} check</h3>
+    <div class="fields wi-fields">${inp("nyK","401(k) %",kPct,0.5)}${inp("nyMed","Medical $",mW,1)}${inp("nyDen","Dental $",dW,1)}${inp("nyVis","Vision $",vW,1)}</div>
+    <p class="note" style="margin:0">Enter your ${ny} premiums per check from open enrollment. Raise and HSA come from the boxes above.</p>
+    <div class="tbl-wrap"><table><thead><tr><th>Per check</th><th class="n">${nice(s.payDate)}</th><th class="n">${ny}</th><th class="n">Change</th></tr></thead><tbody>`+
+    rows.map(([l,a,b2,g])=>`<tr${g?' class="sec"':""}><td>${l}</td><td class="n">${fmt(a)}</td><td class="n">${fmt(b2)}</td>${dc(a,b2,g?true:null)}</tr>`).join("")+
+    `<tr class="net"><td>Take-home</td><td class="n">${fmt(net)}</td><td class="n">${fmt(net2)}</td>${dc(net,net2,true)}</tr></tbody></table></div>
+    <p class="note" style="margin:0">${why.length?why.map(w=>w[0].toUpperCase()+w.slice(1)).join(". ")+". ":""}Over ${nPay} paydays that's about <b class="num">${fmt0(net2*nPay)}</b> take-home. Estimate: federal uses ${ny} brackets with your W-4 as it is today; Social Security ${(.062*100).toFixed(1)}% and Medicare 1.45%; Ohio and local scale with pay. Bonuses not included.</p>
+    <button type="button" class="btn ghost small" id="nyReset" style="align-self:flex-start">Reset to this check</button>`;
+}
 document.addEventListener("change",e=>{if(e.target&&e.target.id==="nyRaise"){state.settings.nextRaise=Math.max(0,+e.target.value||0);save();keepPos(()=>render())}
+  {const mk={nyK:"k",nyMed:"med",nyDen:"den",nyVis:"vis"}[e.target&&e.target.id];if(mk){const o=state.settings.ny=state.settings.ny||{},t=String(e.target.value).trim();if(t===""||!isFinite(+t))delete o[mk];else o[mk]=Math.max(0,+t);save();keepPos(()=>render())}}
   if(e.target&&e.target.id==="nyHsa"){const v=e.target.value.trim();state.settings.nextHsa=v===""?null:Math.max(0,+v||0);save();keepPos(()=>render())}});
+
+document.addEventListener("click",e=>{if(e.target&&e.target.id==="nyReset"){state.settings.ny={};state.settings.nextHsa=null;save();keepPos(()=>render())}});
 
 /* ---------- render: stub table ---------- */
 let armed=null;
