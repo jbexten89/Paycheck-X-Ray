@@ -1287,8 +1287,8 @@ function renderStubs(){
 }
 
 /* ---------- year over year ---------- */
-/* CPI-U, US city average, annual averages (BLS). 2026 = Jan–Jul average. */
-const CPI={2010:218.056,2011:224.939,2012:229.594,2013:232.957,2014:236.736,2015:237.017,2016:240.007,2017:245.120,2018:251.107,2019:255.657,2020:258.811,2021:270.970,2022:292.655,2023:304.702,2024:313.689,2025:321.943,2026:331.180};
+/* CPI-U, US city average, annual averages (BLS). 2026 = Jan–Oct average (Oct 2026 release). */
+const CPI={2010:218.056,2011:224.939,2012:229.594,2013:232.957,2014:236.736,2015:237.017,2016:240.007,2017:245.120,2018:251.107,2019:255.657,2020:258.811,2021:270.970,2022:292.655,2023:304.702,2024:313.689,2025:321.943,2026:332.769};
 const CPI_YEARS=Object.keys(CPI).map(Number).sort((a,b)=>a-b);const CPI_BASE=CPI_YEARS[CPI_YEARS.length-1];
 const cpiOf=y=>CPI[y]||CPI[y<CPI_YEARS[0]?CPI_YEARS[0]:CPI_BASE];
 /* no yearly price average yet for years after CPI_BASE: inflation comparisons are left blank there */
