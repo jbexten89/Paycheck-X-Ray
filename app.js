@@ -833,11 +833,13 @@ function taxCalc(m,ov){const y=+m.latest.payDate.slice(0,4),st=Object.assign({},
   const incB=bracketTax(taxable),inc=Math.max(0,incB-credits);
   /* 0.9% Additional Medicare over $200,000 (single); payroll withholds it on wages over $200,000, side-business earnings add to the base */
   const addMed=Math.max(0,ssW+(se>=400?seBase:0)-200000)*0.009,addMedWh=Math.max(0,ssW-200000)*0.009;
-  const total=inc+seTax+addMed;const withheld=m.val(isFed,"proj")+est+addMedWh;
+  /* one-time extras for a year, like a 401(k) withdrawal: tax withheld on a 1099-R, and the 10% early-withdrawal or other added taxes */
+  const othWH=Math.max(0,+st.otherWH||0),othTax=Math.max(0,+st.otherTax||0);
+  const total=inc+seTax+addMed+othTax;const withheld=m.val(isFed,"proj")+est+othWH+addMedWh;
   const ssCredit=m.lastByEmp&&m.lastByEmp.length>1?Math.max(0,m.lastByEmp.reduce((a,g)=>a+g.last.items.filter(isSS).reduce((b,i)=>b+(i.ytd!=null?i.ytd:i.cur),0),0)-LIM.ssBase*SSR):0;
   const gap=total-withheld-ssCredit;
   const top=(LIM.br.find(([hi])=>taxable<=hi)||LIM.br[LIM.br.length-1])[1];
-  return{gap,per:m.remaining?gap/m.remaining:0,taxable,top,total,seTax,inc,incB,withheld,agi,wages,se,oth,est,halfSE,ded,itemized,qbi,credits,addMed,ssCredit,DC}}
+  return{gap,per:m.remaining?gap/m.remaining:0,taxable,top,total,seTax,inc,incB,withheld,agi,wages,se,oth,est,othWH,othTax,halfSE,ded,itemized,qbi,credits,addMed,ssCredit,DC}}
 
 /* W-4 fix-it: what to change so the year ends at the refund you want */
 function w4Fix(m,gap,taxable){
@@ -857,11 +859,11 @@ function renderTax(m){
   if(m.partial){$("fsLabel").textContent="";$("taxOut").innerHTML=`<p class="note">Only stubs through ${nice(m.latest.payDate)} are loaded for ${state.year}, so there's no full-year estimate yet. Add the rest of the year to see one.</p>`;setSum("tax",`Partial year (through ${nice(m.latest.payDate)})`);return}
   const st=taxIn(state.year);const fs=m.latest.filing||"Single";$("fsLabel").textContent=`Filing as ${fs}`;
   if(!/single/i.test(fs)){$("taxOut").innerHTML=`<p class="note">This estimate only handles Single filing. Withholding for ${state.year} was set as ${esc(fs)}, and a joint return depends on a spouse's income too, so no estimate is shown.</p>`;setSum("tax",`No estimate (withholding set as ${esc(fs)})`);return}
-  const TC=taxCalc(m),{wages,se,oth,est,halfSE,ded,itemized,qbi,taxable,incB,credits,inc,seTax,addMed,total,withheld,ssCredit,gap}=TC;
+  const TC=taxCalc(m),{othWH,othTax}=TC,{wages,se,oth,est,halfSE,ded,itemized,qbi,taxable,incB,credits,inc,seTax,addMed,total,withheld,ssCredit,gap}=TC;
   const per=m.remaining?gap/m.remaining:0;
   const rows=[[(m.remaining?"Projected W-2 wages":"W-2 wages")+" (Box 1)",wages],se?["Side business profit",se]:null,oth?["Other taxable income",oth]:null,se?["Half of self-employment tax",-halfSE]:null,
-    [itemized?`Itemized deductions${TC.DC.item.from!==state.year?` (${TC.DC.item.from}'s)`:""}`:"Standard deduction",-ded],LIM.exempt?["Personal exemption",-LIM.exempt]:null,qbi?["Qualified business income deduction",-qbi]:null,["Taxable income",taxable,1],credits>0.5?["Income tax before credits",incB]:null,credits>0.5?[`Credits${TC.DC.cr.from!==state.year?` (${TC.DC.cr.from}'s)`:""}`,-Math.min(credits,incB)]:null,["Income tax",inc],se?["Self-employment tax",seTax]:null,addMed>0.5?["Additional Medicare tax (0.9%)",addMed]:null,["Total federal tax",total,1],
-    ["Withheld by Dec 31"+(est?" + estimates":""),-withheld],ssCredit>0.5?["Extra Social Security credit",-ssCredit]:null].filter(Boolean);
+    [itemized?`Itemized deductions${TC.DC.item.from!==state.year?` (${TC.DC.item.from}'s)`:""}`:"Standard deduction",-ded],LIM.exempt?["Personal exemption",-LIM.exempt]:null,qbi?["Qualified business income deduction",-qbi]:null,["Taxable income",taxable,1],credits>0.5?["Income tax before credits",incB]:null,credits>0.5?[`Credits${TC.DC.cr.from!==state.year?` (${TC.DC.cr.from}'s)`:""}`,-Math.min(credits,incB)]:null,["Income tax",inc],othTax>0.5?["Other taxes (like the 10% early-withdrawal tax)",othTax]:null,se?["Self-employment tax",seTax]:null,addMed>0.5?["Additional Medicare tax (0.9%)",addMed]:null,["Total federal tax",total,1],
+    ["Withheld by Dec 31"+(est?" + estimates":"")+(othWH>0.5?" + other withholding":""),-withheld],ssCredit>0.5?["Extra Social Security credit",-ssCredit]:null].filter(Boolean);
   const owe=gap>0.5;
   setSum("tax",owe?`<span class="warn">${m.remaining?"Projected to owe":"Estimated owed"} <strong>${fmt0(gap)}</strong></span>`:`Projected refund <strong>${fmt0(-gap)}</strong>`);
   $("taxOut").innerHTML=`<div class="verdict ${owe?"owe":"refund"}"><span class="eyebrow">${m.remaining?(owe?"Projected to owe":"Projected refund"):(owe?`Estimated owed for ${state.year}`:`Estimated refund for ${state.year}`)}</span><span class="big">${fmt0(Math.abs(gap))}</span>
@@ -1164,7 +1166,7 @@ $("sdPdf").addEventListener("click",e=>{e.preventDefault();savePdf()});
   window.__fillBal=fill;}
 {const EYE='<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
   EYEX='<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6C3.7 8.5 2 12 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
-  const MONEY_IN=["itemDed","credits","sbEarn","rtBonus","beAmt","wiH","wiX","wiMed","wiDen","wiVis","seInc","seExp","otherInc","estPaid","ssaYouSS","ssaErSS","ssaYouMd","ssaErMd","ohUtIn","ssaIn","balIn","vcpIn","pasteBox"];
+  const MONEY_IN=["otherWH","otherTax","itemDed","credits","sbEarn","rtBonus","beAmt","wiH","wiX","wiMed","wiDen","wiVis","seInc","seExp","otherInc","estPaid","ssaYouSS","ssaErSS","ssaYouMd","ssaErMd","ohUtIn","ssaIn","balIn","vcpIn","pasteBox"];
   MONEY_IN.forEach(id=>{const e=$(id);if(e)e.classList.add("money")});
   const show=()=>{document.documentElement.classList.toggle("hide",HIDE);const b=$("hideBtn");b.innerHTML=HIDE?EYEX:EYE;b.classList.toggle("on",HIDE);b.setAttribute("aria-pressed",String(HIDE));b.setAttribute("aria-label",HIDE?"Dollar amounts hidden. Tap to show.":"Hide dollar amounts")};
   show();$("hideBtn").addEventListener("click",()=>{HIDE=!HIDE;setOpen("hide",HIDE);show();keepPos(()=>render());toast(HIDE?"Dollar amounts hidden":"Dollar amounts shown")});}
@@ -2260,7 +2262,7 @@ function renderReturns(){
     else{if(r.agi!=null&&Math.abs(r.agi-T.agi)>1000)why.push(`Your return's income (AGI ${fmt0(r.agi)}) is ${fmt0(Math.abs(r.agi-T.agi))} ${r.agi>T.agi?"more":"less"} than the app knows of${r.agi>T.agi?`; add it as other or side-business income for ${y} in Withholding`:""}.`);
       if(r.taxable!=null&&r.agi!=null&&Math.abs((r.agi-r.taxable)-(T.agi-T.taxable))>1000&&(r.agi-r.taxable)>(T.agi-T.taxable))why.push(`Your deductions were ${fmt0((r.agi-r.taxable)-(T.agi-T.taxable))} bigger than the standard deduction the app uses (itemizing or other deductions).`);
       if(r.fedTax!=null&&Math.abs(r.fedTax-T.total)>200&&!why.length)why.push(r.fedTax<T.total?"Credits on the return that the app doesn't know about.":"Other taxes on the return that the app doesn't know about.")}
-    if(r.fedWH!=null&&Math.abs(r.fedWH-T.withheld)>50)why.push(`Withholding from your stubs is ${fmt0(Math.abs(r.fedWH-T.withheld))} ${T.withheld<r.fedWH?"less":"more"} than the return; ${T.withheld<r.fedWH?`make sure ${y}'s last stub is loaded`:"the return may count a W-2 the stubs don't"}.`);
+    if(r.fedWH!=null&&Math.abs(r.fedWH-T.withheld)>50)why.push(`Withholding the app knows of is ${fmt0(Math.abs(r.fedWH-T.withheld))} ${T.withheld<r.fedWH?"less":"more"} than the return; ${T.withheld<r.fedWH?`tax held from a 1099-R (like a 401(k) withdrawal) goes in Other withholding, or ${y}'s last stub may be missing`:"the return may count a W-2 the stubs don't"}.`);
     rows.push({y,r,T,O,appRes,why})}
   LIM=keepL;SSR=keepS;
   const tbl=(lab,f)=>`<tr><td>${lab}</td>${rows.map(o=>`<td class="n">${f(o)}</td>`).join("")}</tr>`;
@@ -2269,7 +2271,7 @@ function renderReturns(){
     `<div class="tbl-wrap"><table class="ret"><thead><tr><th></th>${rows.map(o=>`<th class="n">${o.y}${o.r.joint?"*":""}</th>`).join("")}</tr></thead><tbody>
     <tr class="sec"><td colspan="${rows.length+1}">Federal</td></tr>
     ${tbl("Tax, return",o=>fmt0(o.r.fedTax))}${tbl("Tax, app",o=>fmt0(o.T.total)+dd(o.r.fedTax,o.T.total))}
-    ${tbl("Withheld, return",o=>o.r.fedWH!=null?fmt0(o.r.fedWH):"—")}${tbl("Withheld, stubs",o=>fmt0(o.T.withheld)+dd(o.r.fedWH,o.T.withheld))}
+    ${tbl("Withheld, return",o=>o.r.fedWH!=null?fmt0(o.r.fedWH):"—")}${tbl("Withheld, app",o=>fmt0(o.T.withheld)+dd(o.r.fedWH,o.T.withheld))}
     ${tbl("Result, return",o=>res(o.r.fedResult))}${tbl("Result, app",o=>res(o.appRes))}
     <tr class="sec"><td colspan="${rows.length+1}">Ohio</td></tr>
     ${tbl("Tax, return",o=>fmt0(o.r.ohTax))}${tbl("Tax, app",o=>o.O.ohT!=null?fmt0(o.O.ohT)+dd(o.r.ohTax,o.O.ohT):"—")}
@@ -2278,7 +2280,7 @@ function renderReturns(){
     ${tbl("Tax, return",o=>o.r.sdTax!=null?fmt0(o.r.sdTax)+(o.r.sdEst?"*":""):"—")}${tbl("Tax, app",o=>o.O.sdT!=null?fmt0(o.O.sdT)+dd(o.r.sdTax,o.O.sdT):"—")}
     ${tbl("Result, return",o=>res(o.r.sdRes))}${tbl("Result, app",o=>o.O.sdT!=null?res(o.O.sdW-o.O.sdT):"—")}
     </tbody></table></div>`+
-    `<div class="btnrow"><button type="button" class="btn small" id="retFill">Fill in from my returns</button></div><p class="note" style="margin:0">Sets each year's side-business profit, other income, itemized deductions and credits from your returns, so the app's figures line up. ${new Date().getFullYear()} then starts from last year's deductions and credits.</p>`+
+    `<div class="btnrow"><button type="button" class="btn small" id="retFill">Fill in from my returns</button></div><p class="note" style="margin:0">Sets each year's side-business profit, other income (like a 401(k) withdrawal), itemized deductions, credits, other taxes (like the 10% early-withdrawal tax) and other withholding (like tax held from a 1099-R) from your returns, so the app's figures line up. ${new Date().getFullYear()} then starts from last year's deductions and credits.</p>`+
     rows.filter(o=>o.why.length).map(o=>`<p class="note" style="margin:0"><b>${o.y}:</b> ${o.why.join(" ")}</p>`).join("")+
     `<p class="note" style="margin:0">+ is a refund, − is owed. The app's figures use each year's stubs and what you entered under Withholding and Ohio &amp; local for that year.${rows.some(o=>o.r.joint)?" * filed jointly.":""}${rows.some(o=>o.r.sdEst)?" School district marked * is an estimate in Tax History.":""}</p>`;
   setSum("returns",avg!=null?`Federal estimate ${avg<100?"within":"off by"} <strong>${fmt0(avg)}</strong> on average`:`${ys.length} years loaded`);
@@ -2294,7 +2296,7 @@ $("retFile").addEventListener("change",async e=>{const f=e.target.files[0];e.tar
   state.settings.ret=out;save();const ks=Object.keys(out);msg.textContent=`Loaded ${ks.length} tax year${ks.length>1?"s":""} (${Math.min(...ks)}–${Math.max(...ks)}).${jt}`;render()});
 document.addEventListener("click",e=>{if(!e.target.closest("#retFill"))return;
   const R=state.settings.ret||{},ys=Object.keys(R).map(Number).filter(y=>!R[y].joint&&state.stubs.some(s=>s.payDate.startsWith(y+"")));if(!ys.length)return;
-  if(!confirm(`Set side-business profit, other income, itemized deductions and credits for ${ys.join(", ")} from your returns? Anything you typed for those years in those boxes is replaced.`))return;
+  if(!confirm(`Set side-business profit, other income, itemized deductions, credits, other taxes and other withholding for ${ys.join(", ")} from your returns? Anything you typed for those years in those boxes is replaced.`))return;
   const keepL=LIM,keepS=SSR,T=state.settings.tax=state.settings.tax||{},notes=[];
   for(const y of ys){const r=R[y];LIM=limFor(y);SSR=LIM.ssRate||.062;const m=model(y);if(!m.latest)continue;const cur=Object.assign({},taxIn(y));
     if(r.bizNet!=null){const g=r.bizGross!=null?r.bizGross-(r.bizRet||0):Math.max(0,r.bizNet);cur.seInc=Math.round(g*100)/100;cur.seExp=Math.round((g-r.bizNet)*100)/100;cur.seProfit=Math.max(0,r.bizNet)}
@@ -2303,7 +2305,8 @@ document.addEventListener("click",e=>{if(!e.target.closest("#retFill"))return;
     const b1=Object.assign({},base,{otherInc:cur.otherInc||0});
     if(r.agi!=null&&r.taxable!=null){const t1=taxCalc(m,b1),need=r.agi-r.taxable-t1.qbi;cur.itemDed=need>LIM.std+1?Math.round(need):0}
     const b2=Object.assign({},b1,{itemDed:cur.itemDed||0});
-    if(r.fedTax!=null){const t2=taxCalc(m,b2),c=Math.round(t2.total-r.fedTax);cur.credits=c>0?c:0;if(c<-50)notes.push(`${y}: ${fmt0(-c)} of other taxes on the return`)}
+    if(r.fedTax!=null){const t2=taxCalc(m,Object.assign({},b2,{otherTax:0})),c=Math.round(t2.total-r.fedTax);cur.credits=c>0?c:0;cur.otherTax=c<0?-c:0}
+    if(r.fedWH!=null){const t3=taxCalc(m,Object.assign({},b2,{otherWH:0,estPaid:0})),w=Math.round(r.fedWH-t3.withheld);cur.otherWH=w>0?w:0;if(w<-50)notes.push(`${y}: your stubs show ${fmt0(-w)} more withheld than the return`)}
     T[y]=cur}
   LIM=keepL;SSR=keepS;save();$("retMsg").textContent=`Filled in ${ys.join(", ")}.`+(notes.length?` Not covered: ${notes.join("; ")}.`:"");render()});
 $("retClear").addEventListener("click",()=>{if(!confirm("Remove the tax return totals from this app?"))return;delete state.settings.ret;save();$("retMsg").textContent="Removed.";render()});
@@ -2477,7 +2480,7 @@ function renderMain(){
   $("yirBar").hidden=true;
   if(all){applyGroup();renderYoy();fixSolo();return}
   if(tab==="stubs")return;
-  $("age").value=ageFor(y)||"";["otherInc","estPaid"].forEach(k=>{const el=$(k);if(document.activeElement!==el)el.value=taxIn(y)[k]});
+  $("age").value=ageFor(y)||"";["otherInc","estPaid","otherWH","otherTax"].forEach(k=>{const el=$(k);if(document.activeElement!==el)el.value=taxIn(y)[k]||0});
   {const DC=dedCr(y),t=(state.settings.tax||{})[y]||{};[["itemDed","item"],["credits","cr"]].forEach(([k,dk])=>{const el=$(k);if(document.activeElement===el)return;el.value=t[k]!=null&&t[k]!==""?t[k]:"";el.placeholder=DC[dk].from!=null&&DC[dk].from!==y?`${fmt0(DC[dk].v)} (${DC[dk].from})`:(k==="itemDed"?"Standard":"0")})}$("seShow").textContent=fmt0(+taxIn(y).seProfit||0);
   let ma=m;if(state.mode==="cur"){const ck=chosenCheck(m);if(ck&&ck!==m.latest)ma=model(y,ck)}
   renderCalendar(m,y);renderBreakdown(m);renderChecks(m,y,state.mode==="cur"?chosenCheck(m):null);renderW2(ma,y);renderTax(ma);renderSide(ma,y);renderOhio(ma,y);renderKeep(ma,y);renderReturns();renderMeters(ma);renderWhatIf(ma,y);renderBonusEst(ma,y);renderYearEnd(m,y);renderChanges(m,y);renderHome(m,y);renderRace(m,y);renderFlow(m,y);
@@ -2574,7 +2577,7 @@ const keepFocus=fn=>{const el=document.activeElement,id=el&&el.id,ss=el&&el.sele
 const renderSoon=debounce(()=>keepFocus(()=>keepPos(()=>render())),350);
 $("age").addEventListener("input",e=>{state.settings.age=Number(e.target.value)||0;state.settings.ageYear=state.year;save();renderSoon()});
 ["itemDed","credits"].forEach(k=>$(k).addEventListener("input",e=>{const t=state.settings.tax=state.settings.tax||{},cur=Object.assign({},taxIn(state.year)),v=String(e.target.value).trim();if(v===""||!isFinite(+v))delete cur[k];else cur[k]=Math.max(0,+v);t[state.year]=cur;save();renderSoon()}));
-["otherInc","estPaid"].forEach(k=>$(k).addEventListener("input",e=>{const t=state.settings.tax=state.settings.tax||{};t[state.year]=Object.assign({},taxIn(state.year),{[k]:Number(e.target.value)||0});save();renderSoon()}));
+["otherInc","estPaid","otherWH","otherTax"].forEach(k=>$(k).addEventListener("input",e=>{const t=state.settings.tax=state.settings.tax||{};t[state.year]=Object.assign({},taxIn(state.year),{[k]:Number(e.target.value)||0});save();renderSoon()}));
 
 state.tab=["year","taxes","all","plan","stubs"].includes(ui.tab)?ui.tab:(isOpen("view")?"all":"year");state.view=state.tab==="all"?"all":"year";state.real=isOpen("real");state.yg=typeof ui.yg==="string"?ui.yg:"pay";
 window.__applyTheme&&window.__applyTheme();initPanels();

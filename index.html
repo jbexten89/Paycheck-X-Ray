@@ -119,6 +119,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .stat{display:flex;flex-direction:column;gap:1px}
 .srate{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;padding-bottom:4px;border-bottom:1px solid var(--line,#23262d)}.srate .note{grid-column:1/-1}
 .stat b{font-family:var(--f-num);font-size:24px;font-weight:600;letter-spacing:-.01em}
+.field small.sub{display:block;font-size:12px;color:var(--muted);margin:1px 0 2px;font-weight:400}
 .btnrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 4px}
 td .sw{display:inline-block;vertical-align:-1px;margin-right:4px}
 td small.sub{display:block;font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.35;white-space:normal}
@@ -783,10 +784,14 @@ html:not(.rpt) .panel>.phead,html:not(.rpt) summary{cursor:pointer}
       <p class="note asof" hidden style="margin:0"></p>
       <div class="fields">
         <div class="field">Side business profit<span class="seShow" id="seShow">$0</span></div>
-        <label class="field" for="otherInc">Other taxable income
+        <label class="field" for="otherInc">Other taxable income<small class="sub">401(k) withdrawals, interest</small>
           <input id="otherInc" type="number" inputmode="decimal" step="100" min="0" value="0"></label>
         <label class="field" for="estPaid">Estimated payments made
           <input id="estPaid" type="number" inputmode="decimal" step="100" min="0" value="0"></label>
+        <label class="field" for="otherWH">Other federal withholding<small class="sub">1099-R, other W-2s</small>
+          <input id="otherWH" type="number" inputmode="decimal" step="100" min="0" value="0"></label>
+        <label class="field" for="otherTax">Other taxes<small class="sub">10% early withdrawal, etc.</small>
+          <input id="otherTax" type="number" inputmode="decimal" step="10" min="0" value="0"></label>
         <label class="field" for="itemDed">Itemized deductions
           <input id="itemDed" type="number" inputmode="decimal" step="100" min="0" placeholder="Standard"></label>
         <label class="field" for="credits">Tax credits
