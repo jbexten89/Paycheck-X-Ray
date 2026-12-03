@@ -2287,10 +2287,11 @@ $("retFile").addEventListener("change",async e=>{const f=e.target.files[0];e.tar
   let d;try{d=JSON.parse(await f.text())}catch(_){msg.textContent="That file isn't valid JSON.";return}
   if(!d||d.app!=="Tax History"||!d.years||typeof d.years!=="object"){msg.textContent="That doesn't look like a Tax History export, so nothing was changed.";return}
   const n=v=>typeof v==="number"&&isFinite(v)?v:null,out={};
-  for(const[y,v]of Object.entries(d.years)){if(!/^\d{4}$/.test(y)||!v)continue;const oh=v.oh||{},sd=v.sd||{};
+  let joint=[];for(const[y,v]of Object.entries(d.years)){if(!/^\d{4}$/.test(y)||!v)continue;if(v.joint){joint.push(y);continue}const oh=v.oh||{},sd=v.sd||{};
     out[y]={fedTax:n(v.fedTax),fedWH:n(v.fedWH),fedResult:n(v.fedResult),agi:n(v.agi),taxable:n(v.taxable),joint:!!v.joint,ohTax:n(oh.tax),ohRes:n(oh.result),sdTax:n(sd.tax),sdRes:n(sd.result),sdEst:!!sd.est,bizGross:n((v.c||{}).gross),bizRet:n((v.c||{}).returns),bizNet:n((v.c||{}).net)}}
-  if(!Object.keys(out).length){msg.textContent="No tax years found in that file.";return}
-  state.settings.ret=out;save();const ks=Object.keys(out);msg.textContent=`Loaded ${ks.length} tax year${ks.length>1?"s":""} (${Math.min(...ks)}–${Math.max(...ks)}).`;render()});
+  joint=joint.sort();const jt=joint.length?` Left out ${joint.join(", ")}: filed jointly, and the app figures Single.`:"";
+  if(!Object.keys(out).length){msg.textContent=joint.length?`Every year in that file was filed jointly, so nothing was loaded.`:"No tax years found in that file.";return}
+  state.settings.ret=out;save();const ks=Object.keys(out);msg.textContent=`Loaded ${ks.length} tax year${ks.length>1?"s":""} (${Math.min(...ks)}–${Math.max(...ks)}).${jt}`;render()});
 document.addEventListener("click",e=>{if(!e.target.closest("#retFill"))return;
   const R=state.settings.ret||{},ys=Object.keys(R).map(Number).filter(y=>!R[y].joint&&state.stubs.some(s=>s.payDate.startsWith(y+"")));if(!ys.length)return;
   if(!confirm(`Set side-business profit, other income, itemized deductions and credits for ${ys.join(", ")} from your returns? Anything you typed for those years in those boxes is replaced.`))return;
