@@ -116,7 +116,7 @@ let todayISO=isoOf(new Date());
 
 /* ---------- collapsible UI ---------- */
 const CHEV='<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const UI_DEFAULT={yoyBal:true,yearend:true,yoySave:true,ssben:true,retire:true,nextyr:true,sscap:true,bonusEst:true,whatif:true,yoyEarn:true,yoyPto:true,yoyObl:true,yoyRec:true,yoyComp:true,yoyTfd:true,yoyHour:true,yoyGross:true,yoyRate:true,yoyTax:true,yoy401:true,yoyHealth:true,yoyExtra:true,yoyTbl:true,cal:true,gross:true,checks:false,w2:false,tax:true,savings:true,yoyChecks:true,keep:true,race:true,flow:true,add:false,employer:false};
+const UI_DEFAULT={yoyBal:true,yearend:true,yoySave:true,ssben:true,retire:true,nextyr:true,sscap:true,bonusEst:true,whatif:true,yoyEarn:true,yoyPto:true,yoyObl:true,yoyRec:true,yoyComp:true,yoyTfd:true,yoyHour:true,yoyGross:true,yoyRate:true,yoyTax:true,yoy401:true,yoyHealth:true,yoyExtra:true,yoyTbl:true,cal:true,gross:true,checks:false,w2:false,tax:true,savings:true,yoyChecks:true,keep:true,race:true,returns:true,flow:true,add:false,employer:false};
 let ui={};try{ui=JSON.parse(localStorage.getItem("pxr.ui")||"{}")||{}}catch(e){ui={}}
 const isOpen=k=>k in ui?!!ui[k]:!!UI_DEFAULT[k];
 function setOpen(k,v){ui[k]=v;try{localStorage.setItem("pxr.ui",JSON.stringify(ui))}catch(e){}}
@@ -1844,7 +1844,7 @@ document.addEventListener("click",e=>{
   if(e.target.closest("#yoyView .tog")){setTimeout(renderYoy,0);return}
   const rb=e.target.closest("#yoyReal [data-real]");if(rb){state.real=rb.dataset.real==="1";setOpen("real",state.real);renderYoy();return}
 });
-const TAB_OF={flow:"year",race:"year",yoyEarn:"plan",keep:"taxes",tax:"taxes",w2:"taxes",side:"taxes",ohtax:"taxes",whatif:"plan",bonusEst:"plan",nextyr:"plan",retire:"plan",lastyr:"plan",ssben:"plan",sscap:"plan",add:"stubs"};
+const TAB_OF={returns:"taxes",flow:"year",race:"year",yoyEarn:"plan",keep:"taxes",tax:"taxes",w2:"taxes",side:"taxes",ohtax:"taxes",whatif:"plan",bonusEst:"plan",nextyr:"plan",retire:"plan",lastyr:"plan",ssben:"plan",sscap:"plan",add:"stubs"};
 const tabOf=el=>(el.dataset&&el.dataset.tab)||TAB_OF[el.dataset&&el.dataset.k]||"year";
 function setTab(t){if(t===state.tab){window.scrollTo({top:0,behavior:"smooth"});return}state.tab=t;state.view=t==="all"?"all":"year";setOpen("tab",t);render();window.scrollTo(0,0)}
 function setView(v){setTab(v==="all"?"all":"year")}
@@ -1854,7 +1854,7 @@ let rzT;window.addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout((
 
 /* ---------- main render ---------- */
 /* ---------- jump to sections ---------- */
-const JUMP_NAMES={home:"At a glance",side:"Side business",ohtax:"Ohio & local",race:"YTD race",flow:"Money flow",keep:"Next dollar",changes:"What changed",lastyr:"Final year",yearend:"Year-end",cal:"Calendar",gross:"Where it went",checks:"Stub checks",w2:"W-2",tax:"Withholding",savings:"Savings",whatif:"What if",bonusEst:"Bonus",nextyr:"Next year",retire:"Retirement",ssben:"SS benefit",sscap:"SS cap",add:"Add stubs",
+const JUMP_NAMES={home:"At a glance",side:"Side business",ohtax:"Ohio & local",race:"YTD race",returns:"Returns",flow:"Money flow",keep:"Next dollar",changes:"What changed",lastyr:"Final year",yearend:"Year-end",cal:"Calendar",gross:"Where it went",checks:"Stub checks",w2:"W-2",tax:"Withholding",savings:"Savings",whatif:"What if",bonusEst:"Bonus",nextyr:"Next year",retire:"Retirement",ssben:"SS benefit",sscap:"SS cap",add:"Add stubs",
   yoyTop:"Summary",yoyRec:"Records",yoyGross:"Pay split",yoyComp:"Total comp",yoyRate:"Base pay",yoyTax:"Tax rates",yoyTfd:"Tax Freedom Day",yoyHour:"Per hour",yoyVcp:"Bonus",
   yoy401:"401(k)",yoySave:"Savings rate",yoyBal:"Balances",yoyHealth:"Health",yoyExtra:"Bonuses",yoyObl:"Loans & support",yoyPto:"Time off",yoyEarn:"SS record",yoyChecks:"Every check",yoyTbl:"Every year"};
 let jumpList=[];
@@ -2244,6 +2244,58 @@ function renderRace(m,y){
 $("raceSeg").addEventListener("click",e=>{const b=e.target.closest("[data-race]");if(!b)return;state.raceKey=b.dataset.race;render()});
 $("raceChart").addEventListener("click",e=>{const r=e.target.closest("#raceHit");if(!r)return;const svg=r.ownerSVGElement,bb=svg.getBoundingClientRect(),vb=svg.viewBox.baseVal,x=(e.clientX-bb.left)*vb.width/bb.width;
   const L=46,R=40,pw=vb.width-L-R,d=Math.max(0,Math.min(365,(x-L)/pw*365));const y=state.year;state.raceAt={y,d};renderRace(model(y),y)});
+/* The app's Ohio and school district estimate for a year (same math as the Ohio & local panel) */
+function ohEst(m,y){const LY=(state.settings.loc||{}).y||{},locAt=k=>{const ys=Object.keys(LY).map(Number).filter(x=>x<=y&&LY[x]&&LY[x][k]!=null).sort((a,b)=>b-a);return ys.length?LY[ys[0]][k]:null};
+  const st=taxIn(y),f="proj",earn=m.val(i=>i.sec==="earnings"||i.sec==="taxable",f),box1=earn-m.val(i=>i.sec==="pretax",f);
+  const se=Math.max(0,+st.seProfit||0),oth=Math.max(0,+st.otherInc||0),seTax=se>=400?se*.9235*.153:0,fagi=box1+oth+se-seTax/2,bid=Math.min(se,250000),ex=ohExempt(fagi);
+  const ohT=ohioTax(y,Math.max(0,fagi-bid-ex)),ohW=m.val(isOH,f),sdW=m.val(isSD,f),sdR0=locAt("sdRate"),sdRate=sdR0!=null?+sdR0:(sdW>0&&box1>0?Math.round(sdW/box1*400)/4:null);
+  const sdT=sdRate!=null?(locAt("sdBase")==="earned"?box1+se*.9235:Math.max(0,fagi-ex))*sdRate/100:null;return{ohT,ohW,sdT,sdW}}
+
+/* Your returns vs. the app: totals from the Tax History export, next to what this app estimates for the same year */
+function renderReturns(){
+  const sec=document.querySelector('section[data-k="returns"]');if(state.tab!=="taxes"){sec.hidden=true;return}sec.hidden=false;
+  const R=state.settings.ret||{},ys=Object.keys(R).map(Number).filter(y=>state.stubs.some(s=>s.payDate.startsWith(y+""))).sort((a,b)=>b-a);
+  $("retClear").hidden=!Object.keys(R).length;
+  if(!ys.length){$("retOut").innerHTML="";setSum("returns",Object.keys(R).length?"No matching years":"Not loaded");return}
+  const keepL=LIM,keepS=SSR,res=v0=>{if(v0==null)return"—";const v=Math.round(v0);return`<span class="${Math.abs(v)<1?"":v>0?"up":"down"}">${v>0?"+":v<0?"−":""}${fmt0(Math.abs(v))}</span>`},dd=(a,b)=>a==null||b==null?"":`<small class="sub">${Math.abs(a-b)<50?"matches":`${fmt0(Math.abs(b-a))} ${b>a?"high":"low"}`}</small>`;
+  const rows=[],miss=[];
+  for(const y of ys){const r=R[y];LIM=limFor(y);SSR=LIM.ssRate||.062;const m=model(y);if(!m.latest)continue;const T=taxCalc(m),O=ohEst(m,y);
+    const appRes=-T.gap,fedOK=!r.joint;
+    if(fedOK&&r.fedResult!=null)miss.push(Math.abs(appRes-r.fedResult));
+    const why=[];if(!fedOK)why.push("Filed jointly; the app figures Single, so federal isn't comparable.");
+    else{if(r.agi!=null&&Math.abs(r.agi-T.agi)>1000)why.push(`Your return's income (AGI ${fmt0(r.agi)}) is ${fmt0(Math.abs(r.agi-T.agi))} ${r.agi>T.agi?"more":"less"} than the app knows of${r.agi>T.agi?`; add it as other or side-business income for ${y} in Withholding`:""}.`);
+      if(r.taxable!=null&&r.agi!=null&&Math.abs((r.agi-r.taxable)-(T.agi-T.taxable))>1000&&(r.agi-r.taxable)>(T.agi-T.taxable))why.push(`Your deductions were ${fmt0((r.agi-r.taxable)-(T.agi-T.taxable))} bigger than the standard deduction the app uses (itemizing or other deductions).`);
+      if(r.fedTax!=null&&Math.abs(r.fedTax-T.total)>200&&!why.length)why.push("Credits or other taxes on the return that the app doesn't know about.")}
+    rows.push({y,r,T,O,appRes,why})}
+  LIM=keepL;SSR=keepS;
+  const tbl=(lab,f)=>`<tr><td>${lab}</td>${rows.map(o=>`<td class="n">${f(o)}</td>`).join("")}</tr>`;
+  const avg=miss.length?miss.reduce((a,b)=>a+b,0)/miss.length:null;
+  $("retOut").innerHTML=(avg!=null?`<div class="statline"><div class="stat"><small>Federal refund or owed: app vs. return</small><b>${avg<100?"Within ":"Off by "}${fmt0(avg)}</b><small>average miss over ${miss.length} year${miss.length>1?"s":""}</small></div></div>`:"")+
+    `<div class="tbl-wrap"><table class="ret"><thead><tr><th></th>${rows.map(o=>`<th class="n">${o.y}${o.r.joint?"*":""}</th>`).join("")}</tr></thead><tbody>
+    <tr class="sec"><td colspan="${rows.length+1}">Federal</td></tr>
+    ${tbl("Tax, return",o=>fmt0(o.r.fedTax))}${tbl("Tax, app",o=>fmt0(o.T.total)+dd(o.r.fedTax,o.T.total))}
+    ${tbl("Withheld, return",o=>o.r.fedWH!=null?fmt0(o.r.fedWH):"—")}${tbl("Withheld, stubs",o=>fmt0(o.T.withheld)+dd(o.r.fedWH,o.T.withheld))}
+    ${tbl("Result, return",o=>res(o.r.fedResult))}${tbl("Result, app",o=>res(o.appRes))}
+    <tr class="sec"><td colspan="${rows.length+1}">Ohio</td></tr>
+    ${tbl("Tax, return",o=>fmt0(o.r.ohTax))}${tbl("Tax, app",o=>o.O.ohT!=null?fmt0(o.O.ohT)+dd(o.r.ohTax,o.O.ohT):"—")}
+    ${tbl("Result, return",o=>res(o.r.ohRes))}${tbl("Result, app",o=>o.O.ohT!=null?res(o.O.ohW-o.O.ohT):"—")}
+    <tr class="sec"><td colspan="${rows.length+1}">School district</td></tr>
+    ${tbl("Tax, return",o=>o.r.sdTax!=null?fmt0(o.r.sdTax)+(o.r.sdEst?"*":""):"—")}${tbl("Tax, app",o=>o.O.sdT!=null?fmt0(o.O.sdT)+dd(o.r.sdTax,o.O.sdT):"—")}
+    ${tbl("Result, return",o=>res(o.r.sdRes))}${tbl("Result, app",o=>o.O.sdT!=null?res(o.O.sdW-o.O.sdT):"—")}
+    </tbody></table></div>`+
+    rows.filter(o=>o.why.length).map(o=>`<p class="note" style="margin:0"><b>${o.y}:</b> ${o.why.join(" ")}</p>`).join("")+
+    `<p class="note" style="margin:0">+ is a refund, − is owed. The app's figures use each year's stubs and what you entered under Withholding and Ohio &amp; local for that year.${rows.some(o=>o.r.joint)?" * filed jointly.":""}${rows.some(o=>o.r.sdEst)?" School district marked * is an estimate in Tax History.":""}</p>`;
+  setSum("returns",avg!=null?`Federal estimate ${avg<100?"within":"off by"} <strong>${fmt0(avg)}</strong> on average`:`${ys.length} years loaded`);
+}
+$("retFile").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;const msg=$("retMsg");
+  let d;try{d=JSON.parse(await f.text())}catch(_){msg.textContent="That file isn't valid JSON.";return}
+  if(!d||d.app!=="Tax History"||!d.years||typeof d.years!=="object"){msg.textContent="That doesn't look like a Tax History export, so nothing was changed.";return}
+  const n=v=>typeof v==="number"&&isFinite(v)?v:null,out={};
+  for(const[y,v]of Object.entries(d.years)){if(!/^\d{4}$/.test(y)||!v)continue;const oh=v.oh||{},sd=v.sd||{};
+    out[y]={fedTax:n(v.fedTax),fedWH:n(v.fedWH),fedResult:n(v.fedResult),agi:n(v.agi),taxable:n(v.taxable),joint:!!v.joint,ohTax:n(oh.tax),ohRes:n(oh.result),sdTax:n(sd.tax),sdRes:n(sd.result),sdEst:!!sd.est}}
+  if(!Object.keys(out).length){msg.textContent="No tax years found in that file.";return}
+  state.settings.ret=out;save();const ks=Object.keys(out);msg.textContent=`Loaded ${ks.length} tax year${ks.length>1?"s":""} (${Math.min(...ks)}–${Math.max(...ks)}).`;render()});
+$("retClear").addEventListener("click",()=>{if(!confirm("Remove the tax return totals from this app?"))return;delete state.settings.ret;save();$("retMsg").textContent="Removed.";render()});
 function renderOhio(m,y){
   const sec=document.querySelector('section[data-k="ohtax"]');if(state.tab!=="taxes"||!m.latest){sec.hidden=true;return}
   /* rates are set from a year forward (people move); "paid" is for one year only */
@@ -2416,7 +2468,7 @@ function renderMain(){
   if(tab==="stubs")return;
   $("age").value=ageFor(y)||"";["otherInc","estPaid"].forEach(k=>{const el=$(k);if(document.activeElement!==el)el.value=taxIn(y)[k]});$("seShow").textContent=fmt0(+taxIn(y).seProfit||0);
   let ma=m;if(state.mode==="cur"){const ck=chosenCheck(m);if(ck&&ck!==m.latest)ma=model(y,ck)}
-  renderCalendar(m,y);renderBreakdown(m);renderChecks(m,y,state.mode==="cur"?chosenCheck(m):null);renderW2(ma,y);renderTax(ma);renderSide(ma,y);renderOhio(ma,y);renderKeep(ma,y);renderMeters(ma);renderWhatIf(ma,y);renderBonusEst(ma,y);renderYearEnd(m,y);renderChanges(m,y);renderHome(m,y);renderRace(m,y);renderFlow(m,y);
+  renderCalendar(m,y);renderBreakdown(m);renderChecks(m,y,state.mode==="cur"?chosenCheck(m):null);renderW2(ma,y);renderTax(ma);renderSide(ma,y);renderOhio(ma,y);renderKeep(ma,y);renderReturns();renderMeters(ma);renderWhatIf(ma,y);renderBonusEst(ma,y);renderYearEnd(m,y);renderChanges(m,y);renderHome(m,y);renderRace(m,y);renderFlow(m,y);
   {const ny=nextYear();$("nyBox").innerHTML=ny;const sec=document.querySelector('section[data-k="nextyr"]');if(!ny)sec.hidden=true;else{const t=sec.querySelector(".tog span");if(t)t.textContent=`Next year, ${y+1}`}}
   if(tab!=="year"&&tab!=="taxes")$("chkBar").hidden=true;
   renderRetire();renderLastYr();renderSsBen();renderSsRec();

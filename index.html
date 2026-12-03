@@ -119,6 +119,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .stat{display:flex;flex-direction:column;gap:1px}
 .srate{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;padding-bottom:4px;border-bottom:1px solid var(--line,#23262d)}.srate .note{grid-column:1/-1}
 .stat b{font-family:var(--f-num);font-size:24px;font-weight:600;letter-spacing:-.01em}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 4px}
 td .sw{display:inline-block;vertical-align:-1px;margin-right:4px}
 td small.sub{display:block;font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.35;white-space:normal}
 .stat small{color:var(--muted);font-size:12.5px}
@@ -820,6 +821,14 @@ html:not(.rpt) .panel>.phead,html:not(.rpt) summary{cursor:pointer}
   <section class="panel" data-k="keep">
     <div class="panel-head"><h2>What you keep of the next dollar</h2></div>
     <div id="keepBox"></div>
+  </section>
+
+  <section class="panel" data-k="returns">
+    <div class="panel-head"><h2>Your returns vs. the app</h2></div>
+    <p class="note" style="margin:0">Load the file from Tax History (Data → Export all data) to see how close this app's estimates came to what you actually filed. Only the totals are kept, on this device.</p>
+    <div class="btnrow"><label class="btn ghost small" for="retFile">Load Tax History file</label><input id="retFile" type="file" accept=".json,application/json" hidden><button type="button" class="btn ghost small" id="retClear" hidden>Remove</button></div>
+    <p class="note" id="retMsg" style="margin:0"></p>
+    <div id="retOut"></div>
   </section>
 
   <section class="panel" data-k="ohtax">
