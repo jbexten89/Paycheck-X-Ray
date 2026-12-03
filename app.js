@@ -2076,11 +2076,14 @@ function renderLastYr(){
 
 /* ---------- Ohio, school district and city: expected tax vs what's withheld ---------- */
 /* Ohio rate schedules (R.C. 5747.02): 2026 on is a flat $332 + 2.75% over $26,050; exemptions not indexed for 2025-26 */
-function ohioTax(y,t){if(t<=26050)return 0;
+function ohioTax(y,t){if(y>=2023&&t<=26050)return 0;
   if(y>=2026)return 332+.0275*(t-26050);
   if(y===2025)return t<=100000?342+.0275*(t-26050):2394.32+.03125*(t-100000);
   if(y===2024)return t<=100000?360.69+.0275*(t-26050):2394.32+.035*(t-100000);
-  return null}
+  /* earlier years: [zero-tax line, tax at that line, then each bracket's start and rate] (Ohio Dept. of Taxation annual rate tables) */
+  const OLD={2023:[26050,360.69,[[26050,.0275],[100000,.03688],[115300,.0375]]],2022:[26050,360.69,[[26050,.02765],[46100,.03226],[92150,.03688],[115300,.0399]]],
+    2021:[25000,346.16,[[25000,.02765],[44250,.03226],[88450,.03688],[110650,.0399]]],2020:[22150,316.18,[[22150,.0285],[44250,.03326],[88450,.03802],[110650,.04413],[221300,.04797]]]}[y];
+  if(!OLD)return null;const[z,base,br]=OLD;if(t<=z)return 0;let tax=base;br.forEach(([lo,r],i)=>{const hi=i+1<br.length?br[i+1][0]:Infinity;if(t>lo)tax+=(Math.min(t,hi)-lo)*r});return tax}
 const ohExempt=magi=>magi<=40000?2400:magi<=80000?2150:magi<750000?1900:0;
 const isOH=i=>isStateLocal(i)&&/^OH\b|OHIO/i.test(i.label),isSD=i=>isStateLocal(i)&&!isOH(i)&&/SCHL|SCHOOL|\bSD\b|SDW/i.test(i.label),isCityTax=i=>isStateLocal(i)&&!isOH(i)&&!isSD(i);
 /* local tax settings in force for year y (set from a year forward), with the school district rate falling back to what withholding works out to */
