@@ -224,7 +224,7 @@
       <div class="tbl-wrap rv"><table><thead><tr><th>Line</th><th class="n">This check</th><th class="n">YTD</th><th></th></tr></thead><tbody>${rows}
         <tr class="sec"><td>Net pay <span class="chk" style="color:${ev.netOk === false ? "var(--amber)" : "var(--good)"}">${ev.netRead == null ? "" : ev.netOk ? "matches deposit" : `deposit read as ${P_.fmt(ev.netRead)}`}</span></td><td class="n">${P_.fmt(ev.net)}</td><td></td><td></td></tr>
       </tbody></table></div>
-      <div class="row-actions"><button class="btn" data-rv="save">${current.edit ? "Save changes" : ev.allGood ? "Save stub" : "Save anyway"}${more ? " & next" : ""}</button><button class="btn ghost small" data-rv="addline">Add a missing line</button><button class="btn ghost small" data-rv="cancel">${more ? "Skip" : "Cancel"}</button>${more ? `<button class="btn ghost small" data-rv="stop">Stop</button>` : ""}</div>`);
+      <div class="row-actions"><button class="btn" data-rv="save">${current.edit ? "Save changes" : ev.allGood ? "Save stub" : "Save anyway"}${more ? " & next" : ""}</button><button class="btn ghost small" data-rv="addline">Add a missing line</button><button class="btn ghost small" data-rv="cancel">${more ? "Skip" : "Cancel"}</button>${current.edit ? `<button class="btn ghost small${current.armDel ? " danger" : ""}" data-rv="del" style="margin-left:auto">${current.armDel ? "Tap again to remove" : "Remove this stub"}</button>` : ""}${more ? `<button class="btn ghost small" data-rv="stop">Stop</button>` : ""}</div>`);
   }
 
   function save() {
@@ -267,6 +267,11 @@
     const a = b.dataset.rv;
     if (a === "cancel") { pending = null; if (current && current.thumb) URL.revokeObjectURL(current.thumb); current = null; if (queue.length) next(); else finish(); }
     else if (a === "stop") stopAll();
+    else if (a === "del" && current && current.edit) {
+      if (!current.armDel) { current.armDel = true; renderReview(); return; }
+      const d = current.edit.payDate; P().removeStub(P().skey(current.edit)); current = null; finish();
+      P().refresh(); const t = $("toast"); if (t) { t.hidden = false; t.className = "toast"; t.textContent = `Removed the ${P().nice(d)} stub.`; }
+    }
     else if (a === "one" || a === "many") { const f = pending; pending = null; if (f) handle(f, a); }
     else if (a === "save") save();
     else if (a === "ok") { const l = current.res.lines[+b.dataset.i]; if (l.status === "check") { l.status = "derived"; l.note = "Checked by you"; renderReview(); } }

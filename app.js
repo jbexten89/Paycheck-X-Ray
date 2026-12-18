@@ -1323,8 +1323,8 @@ function renderStubs(){
   if(state.tab!=="stubs"){$("stubTbl").innerHTML="";return}
   $("stubTbl").innerHTML=`<thead><tr><th>Pay date</th><th class="n">Gross</th><th class="n">Net</th><th></th></tr></thead><tbody>`+
     ys.map(s=>{const g=s.items.filter(i=>i.sec==="earnings").reduce((a,i)=>a+i.cur,0);
-      const k=skey(s);return`<tr><td style="white-space:nowrap">${nice(s.payDate)}, ${s.payDate.slice(0,4)}${s.kind==="Additional"?' <span class="muted">· extra</span>':""}</td><td class="n">${fmt(g)}</td><td class="n">${s.net?fmt(s.net.cur):"—"}</td>
-      <td class="n" style="white-space:nowrap"><button class="btn ghost small" data-edit="${esc(k)}">Edit</button> <button class="btn ghost small${armed===k?" danger":""}" data-del="${esc(k)}">${armed===k?"Confirm":"Remove"}</button></td></tr>`}).join("")+`</tbody>`;
+      const k=skey(s);return`<tr><td style="white-space:nowrap">${nice(s.payDate)}, ${s.payDate.slice(0,4)}${s.kind==="Additional"?'<small class="muted" style="display:block">extra check</small>':""}</td><td class="n">${fmt(g)}</td><td class="n">${s.net?fmt(s.net.cur):"—"}</td>
+      <td class="n stub-act"><button class="btn ghost small" data-edit="${esc(k)}">Edit</button></td></tr>`}).join("")+`</tbody>`;
 }
 
 /* ---------- year over year ---------- */
@@ -2604,5 +2604,5 @@ document.querySelectorAll("#yoyView .tbl-wrap").forEach((w,i)=>{const sec=w.clos
   set(!!ui[key]);b.addEventListener("click",()=>{const open=w.classList.contains("tbl-off");set(open);setOpen(key,open)});w.before(b)});
 load();syncInputs();render();
 window.__pxr={parseText,model,breakdown};
-window.PXR={getStubs:()=>state.stubs,addStubs,removeStub:k=>{const i=state.stubs.findIndex(x=>skey(x)===k);if(i>=0){state.stubs.splice(i,1);save()}},skey,isExtra,fmt,nice,esc,openAdd:()=>{if(state.tab!=="stubs")setTab("stubs");const sec=document.querySelector('section[data-k="add"]');if(sec){applyPanel(sec,true);setOpen("add",true)}}};
+window.PXR={getStubs:()=>state.stubs,addStubs,refresh:()=>render(),removeStub:k=>{const i=state.stubs.findIndex(x=>skey(x)===k);if(i>=0){state.stubs.splice(i,1);save()}},skey,isExtra,fmt,nice,esc,openAdd:()=>{if(state.tab!=="stubs")setTab("stubs");const sec=document.querySelector('section[data-k="add"]');if(sec){applyPanel(sec,true);setOpen("add",true)}}};
 })();
