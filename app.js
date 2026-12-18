@@ -2135,6 +2135,16 @@ function bracketFill(L,tx,TC){
     <svg viewBox="-4 -8 ${W+8} 50" preserveAspectRatio="none" style="width:100%;height:58px;display:block" role="img" aria-label="Federal brackets filled: ${fmt0(tot)} of income, top bracket ${Math.round(L.br[bi][1]*100)}%">${g}</svg>
     <div class="tbl-wrap"><table><thead><tr><th>Bracket</th><th class="n">Tax</th></tr></thead><tbody>${rows}
       <tr class="net"><td>Federal income tax${TC.credits>0.5?" before credits":""}<small class="sub">Average ${(inc/tot*100).toFixed(1)}% of ${fmt0(tot)}, though your top dollars pay ${Math.round(L.br[bi][1]*100)}%</small></td><td class="n">${fmt0(inc)}</td></tr></tbody></table></div>`}
+/* Send to Tax X-Ray: this year's exact year-to-date and per-check numbers, as a short code it reads from the clipboard or the link */
+function txPayload(y){const m=model(y);if(!m.latest)return null;const r=m.reg,c=p=>r2(r.items.filter(p).reduce((a,i)=>a+(+i.cur||0),0)),v=p=>r2(m.val(p,"ytd"));
+  const F={gross:i=>i.sec==="earnings"||i.sec==="taxable",fwh:isFed,swh:isOH,lwh:i=>isSD(i)||isCityTax(i),k401:isPreRet,pre:i=>i.sec==="pretax"&&!isPreRet(i)};
+  const f={};for(const k in F)f[k]={cur:c(F[k]),ytd:r.virtual?0:v(F[k])};
+  const real=yearStubs(y).filter(s=>!s.virtual),bon=real.filter(isBonusCheck).reduce((a,s)=>a+s.items.filter(i=>i.sec==="earnings").reduce((b,i)=>b+(+i.cur||0),0),0);
+  return{app:"Paycheck X-Ray",v:1,year:String(y),asOf:r.virtual?null:m.latest.payDate,payDate:r.virtual?addDays(r.firstPay,-14):r.payDate,stubs:real.length,bonusYtd:r2(bon),f}}
+function txCode(y){const d=txPayload(y);if(!d)return null;return"PXR1:"+btoa(unescape(encodeURIComponent(JSON.stringify(d)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
+$("txSend").addEventListener("click",async()=>{const code=txCode(state.year),msg=$("txMsg");if(!code)return;$("txOpen").href="/Tax-X-Ray/#"+code;
+  let ok=false;try{await navigator.clipboard.writeText(code);ok=true}catch(e){}
+  msg.hidden=false;msg.innerHTML=ok?`<b>Copied.</b> Open Tax X-Ray, tap <b>From Paycheck X-Ray</b> on W-2 income, check the numbers and apply. In a browser, Open Tax X-Ray carries them along too.`:`Copy didn't work here. Use Open Tax X-Ray, which carries the numbers in the link.`});
 /* What you keep of the next dollar: tax on one more dollar of pay, and what pre-tax saving gives back */
 function renderKeep(m,y){
   const sec=document.querySelector('section[data-k="keep"]');if(state.tab!=="taxes"||!m.latest||!m.reg){sec.hidden=true;return}

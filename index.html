@@ -787,6 +787,8 @@ html:not(.rpt) .panel>.phead,html:not(.rpt) summary{cursor:pointer}
     <section class="panel" data-k="tax">
       <div class="panel-head"><h2>Federal withholding check</h2><span class="muted" id="fsLabel"></span></div>
       <p class="note asof" hidden style="margin:0"></p>
+      <div class="btnrow" style="margin:0"><button type="button" class="btn small" id="txSend">Send to Tax X-Ray</button><a class="btn ghost small" id="txOpen" href="/Tax-X-Ray/">Open Tax X-Ray</a></div>
+      <p class="note" id="txMsg" style="margin:0" hidden></p>
       <div class="fields">
         <div class="field">Side business profit<span class="seShow" id="seShow">$0</span></div>
         <label class="field" for="otherInc">Other taxable income<small class="sub">401(k) withdrawals, interest</small>
