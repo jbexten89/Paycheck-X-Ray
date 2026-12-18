@@ -1919,7 +1919,10 @@ function jumpTo(i){
   /* aim for where the bar will sit once it is pinned, not where it is right now */
   const bar=$("ctlBar"),pinB=()=>DESK.matches?16:(parseFloat(getComputedStyle(bar).top)||0)+bar.offsetHeight;
   const want=()=>{const maxY=document.documentElement.scrollHeight-window.innerHeight;return Math.min(maxY,Math.max(0,sec.getBoundingClientRect().top+window.scrollY-pinB()-8))};
-  const ty=want();jumpHold={i:+i,y:ty,t:Date.now()};spyOn=-1;spy();
+  let ty=want();
+  /* a section near the top: don't stop halfway with the header under the status bar, go to the very top */
+  if(!DESK.matches){const hd=document.querySelector("header"),pinY=hd?hd.getBoundingClientRect().bottom+window.scrollY-10-(parseFloat(getComputedStyle(bar).top)||0):0;if(ty<pinY)ty=0}
+  jumpHold={i:+i,y:ty,t:Date.now()};spyOn=-1;spy();
   window.scrollTo({top:ty,behavior:"smooth"});
   clearTimeout(jumpFix);jumpFix=setTimeout(()=>{const t2=want();if(Math.abs(t2-window.scrollY)>3){jumpHold={i:+i,y:t2,t:Date.now()};window.scrollTo({top:t2,behavior:"smooth"})}},700);
 }
@@ -2643,7 +2646,10 @@ document.querySelectorAll("#yoyView .tbl-wrap").forEach((w,i)=>{const sec=w.clos
   const set=open=>{w.classList.toggle("tbl-off",!open);b.textContent=open?"Hide table ▴":"Show table ▾";b.setAttribute("aria-expanded",String(open))};
   set(!!ui[key]);b.addEventListener("click",()=>{const open=w.classList.contains("tbl-off");set(open);setOpen(key,open)});w.before(b)});
 load();syncInputs();render();
-/* opened from Tax X-Ray's link: take its results, then drop them from the address */
+/* sticky year bar: once it sticks, cover what scrolls up under the status bar */
+{const cb=$("ctlBar");let raf=0;const chk=()=>{raf=0;if(!cb||cb.hidden)return;const st=getComputedStyle(cb);if(st.position!=="sticky"){cb.classList.remove("stuck");return}
+  const top=parseFloat(st.top)||0;cb.classList.toggle("stuck",window.scrollY>0&&cb.getBoundingClientRect().top<=top+1)};
+  const q=()=>{if(!raf)raf=requestAnimationFrame(chk)};addEventListener("scroll",q,{passive:true});addEventListener("resize",q);new MutationObserver(q).observe(document.body,{childList:true,subtree:false});q()}
 window.__pxr={parseText,model,breakdown};
 window.PXR={getStubs:()=>state.stubs,addStubs,refresh:()=>render(),removeStub:k=>{const i=state.stubs.findIndex(x=>skey(x)===k);if(i>=0){state.stubs.splice(i,1);save()}},skey,isExtra,fmt,nice,esc,openAdd:()=>{if(state.tab!=="stubs")setTab("stubs");const sec=document.querySelector('section[data-k="add"]');if(sec){applyPanel(sec,true);setOpen("add",true)}}};
 })();
