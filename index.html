@@ -557,7 +557,7 @@ html:not(.rpt) .panel>.phead,html:not(.rpt) summary{cursor:pointer}
     </div>
     <nav class="jumpbar" id="jumpBar" aria-label="Jump to a section"></nav>
   </div>
-  <nav class="tabbar" id="tabBar" aria-label="Main"><button type="button" data-tab="year"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>This year</span></button><button type="button" data-tab="taxes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-2.4-1.6-2.4 1.6-2.4-1.6-2.4 1.6L6 20.5z"/><path d="M9.5 9.5l5 5"/><circle cx="9.6" cy="9.4" r="1.1"/><circle cx="14.4" cy="14.6" r="1.1"/></svg><span>Taxes</span></button><button type="button" data-tab="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg><span>Plan</span></button><button type="button" data-tab="all"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M6.5 20v-6M11 20V9M15.5 20v-8M20 20V5" stroke-width="2.6"/></svg><span>History</span></button></nav>
+  <nav class="tabbar" id="tabBar" aria-label="Main"><button type="button" data-tab="year"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>This year</span></button><button type="button" data-tab="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg><span>Plan</span></button><button type="button" data-tab="all"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M6.5 20v-6M11 20V9M15.5 20v-8M20 20V5" stroke-width="2.6"/></svg><span>History</span></button></nav>
   <p class="kbd" id="kbdHint">Keys: <b>1</b>–<b>4</b> tabs · <b>←</b> <b>→</b> year · <b>H</b> hide $</p>
   </aside>
   <button type="button" class="fab" id="fab" aria-label="Jump to a section" aria-haspopup="true" aria-expanded="false" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
@@ -779,18 +779,30 @@ html:not(.rpt) .panel>.phead,html:not(.rpt) summary{cursor:pointer}
     <p class="yd" id="flowD"></p>
   </section>
 
+  <section class="panel" data-k="w2">
+    <div class="panel-head"><h2>W-2 preview</h2><span class="muted">Tax year <span id="w2year"></span></span></div>
+    <p class="note asof" hidden style="margin:0"></p>
+    <div class="btnrow" style="margin:0"><button type="button" class="btn small" id="txSend">Send to Tax X-Ray</button><a class="btn ghost small" id="txOpen" href="/Tax-X-Ray/">Open Tax X-Ray</a></div>
+    <p class="note" id="txMsg" style="margin:0">For what you'll owe or get back, send these numbers to Tax X-Ray.</p>
+    <div class="tbl-wrap"><table id="w2"></table></div>
+    <p class="note" id="w2emp" hidden></p>
+    <details class="ohbox" id="w2chkBox"><summary>Check your W-2</summary>
+      <p class="note" style="margin:6px 0">Type the amounts from your W-2 (add W-2s together if you had more than one employer). Each box is compared with what your stubs add up to.</p>
+      <div id="w2chk"></div>
+    </details>
+    <p class="note">Projected = latest year-to-date plus the latest check repeated for each payday left. HSA money your employer deposits directly is not on the stub, so Box 12 W may come in higher.</p>
+  </section>
+
   <section class="panel" data-k="checks">
     <div class="panel-head"><h2>Stub checks</h2><span class="muted" id="ckSummary"></span></div>
     <ul class="checks" id="checks"></ul>
   </section>
 
-  <div class="rv-banner ok" id="fcNote" data-tab="taxes" hidden style="margin:0 0 12px"></div>
-  <div class="grid2" data-tab="taxes">
+  <div class="grid2" data-tab="off">
     <section class="panel" data-k="tax">
       <div class="panel-head"><h2>Federal withholding check</h2><span class="muted" id="fsLabel"></span></div>
       <p class="note asof" hidden style="margin:0"></p>
-      <div class="btnrow" style="margin:0"><button type="button" class="btn small" id="txSend">Send to Tax X-Ray</button><button type="button" class="btn small" id="txGet">Get from Tax X-Ray</button><a class="btn ghost small" id="txOpen" href="/Tax-X-Ray/">Open Tax X-Ray</a></div>
-      <p class="note" id="txMsg" style="margin:0" hidden></p>
+      
       <p class="note txsrc" id="txSrcTax" style="margin:0"></p>
       <div class="fields txmanaged">
         <div class="field">Side business profit<span class="seShow" id="seShow">$0</span></div>
@@ -810,17 +822,6 @@ html:not(.rpt) .panel>.phead,html:not(.rpt) summary{cursor:pointer}
       <div id="taxOut"></div>
     </section>
 
-    <section class="panel" data-k="w2">
-      <div class="panel-head"><h2>W-2 preview</h2><span class="muted">Tax year <span id="w2year"></span></span></div>
-      <p class="note asof" hidden style="margin:0"></p>
-      <div class="tbl-wrap"><table id="w2"></table></div>
-      <p class="note" id="w2emp" hidden></p>
-      <details class="ohbox" id="w2chkBox"><summary>Check your W-2</summary>
-        <p class="note" style="margin:6px 0">Type the amounts from your W-2 (add W-2s together if you had more than one employer). Each box is compared with what your stubs add up to.</p>
-        <div id="w2chk"></div>
-      </details>
-      <p class="note">Projected = latest year-to-date plus the latest check repeated for each payday left. HSA money your employer deposits directly is not on the stub, so Box 12 W may come in higher.</p>
-    </section>
   </div>
 
   <section class="panel" data-k="side">
@@ -903,7 +904,6 @@ html:not(.rpt) .panel>.phead,html:not(.rpt) summary{cursor:pointer}
     </div>
     <div class="statline" id="beStats"></div>
     <div class="tbl-wrap"><table id="beTbl"></table></div>
-    <div id="beFile"></div>
     <div class="er-head" style="margin-top:6px"><h3>Your recent bonus checks</h3></div>
     <div class="tbl-wrap"><table id="bePast"></table></div>
     <p class="note" id="beNote" style="margin:0"></p>
