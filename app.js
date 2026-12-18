@@ -853,7 +853,9 @@ function taxCalc(m,ov){const y=+m.latest.payDate.slice(0,4),st=Object.assign({},
   const seBase=se*0.9235;const seTax=se>=400?Math.min(seBase,Math.max(0,LIM.ssBase-ssW))*(0.062+SSR)+seBase*0.029:0;const halfSE=seTax/2;
   const agi=wages+oth+se-halfSE;
   const itemDed=Math.max(0,st.itemDed!=null&&ov&&"itemDed"in ov?+st.itemDed||0:DC.item.v),credits=Math.max(0,st.credits!=null&&ov&&"credits"in ov?+st.credits||0:DC.cr.v);
-  const itemized=itemDed>LIM.std,ded=itemized?itemDed:LIM.std,pre=Math.max(0,agi-ded-(LIM.exempt||0));
+  /* Tax X-Ray sends its total deductions (standard or itemized, plus its other deductions) */
+  const dT=st.dedTotal!=null&&isFinite(+st.dedTotal)&&!(ov&&"itemDed"in ov);
+  const itemized=dT?!!st.dedItem:itemDed>LIM.std,ded=dT?+st.dedTotal:itemized?itemDed:LIM.std,pre=Math.max(0,agi-ded-(LIM.exempt||0));
   const qbi=LIM.noQbi?0:Math.min(0.2*Math.max(0,se-halfSE),0.2*pre);const taxable=Math.max(0,pre-qbi);
   const incB=bracketTax(taxable),inc=Math.max(0,incB-credits);
   /* 0.9% Additional Medicare over $200,000 (single); payroll withholds it on wages over $200,000, side-business earnings add to the base */
@@ -887,8 +889,24 @@ function renderTax(m){
   const TC=taxCalc(m),{othWH,othTax}=TC,{wages,se,oth,est,halfSE,ded,itemized,qbi,taxable,incB,credits,inc,seTax,addMed,total,withheld,ssCredit,gap}=TC;
   const per=m.remaining?gap/m.remaining:0;
   const rows=[[(m.remaining?"Projected W-2 wages":"W-2 wages")+" (Box 1)",wages],se?["Side business profit",se]:null,oth?["Other taxable income",oth]:null,se?["Half of self-employment tax",-halfSE]:null,
-    [itemized?`Itemized deductions${TC.DC.item.from!==state.year?` (${TC.DC.item.from}'s)`:""}`:"Standard deduction",-ded],LIM.exempt?["Personal exemption",-LIM.exempt]:null,qbi?["Qualified business income deduction",-qbi]:null,["Taxable income",taxable,1],credits>0.5?["Income tax before credits",incB]:null,credits>0.5?[`Credits${TC.DC.cr.from!==state.year?` (${TC.DC.cr.from}'s)`:""}`,-Math.min(credits,incB)]:null,["Income tax",inc],othTax>0.5?["Other taxes (like the 10% early-withdrawal tax)",othTax]:null,se?["Self-employment tax",seTax]:null,addMed>0.5?["Additional Medicare tax (0.9%)",addMed]:null,["Total federal tax",total,1],
+    [itemized?`Itemized deductions${st.dedTotal==null&&TC.DC.item.from!==state.year?` (${TC.DC.item.from}'s)`:""}`:st.dedTotal!=null&&Math.abs(ded-LIM.std)>0.5?"Deductions":"Standard deduction",-ded],LIM.exempt?["Personal exemption",-LIM.exempt]:null,qbi?["Qualified business income deduction",-qbi]:null,["Taxable income",taxable,1],credits>0.5?["Income tax before credits",incB]:null,credits>0.5?[`Credits${TC.DC.cr.from!==state.year?` (${TC.DC.cr.from}'s)`:""}`,-Math.min(credits,incB)]:null,["Income tax",inc],othTax>0.5?["Other taxes (like the 10% early-withdrawal tax)",othTax]:null,se?["Self-employment tax",seTax]:null,addMed>0.5?["Additional Medicare tax (0.9%)",addMed]:null,["Total federal tax",total,1],
     ["Withheld by Dec 31"+(est?" + estimates":"")+(othWH>0.5?" + other withholding":""),-withheld],ssCredit>0.5?["Extra Social Security credit",-ssCredit]:null].filter(Boolean);
+  const TX=(state.settings.txr||{})[state.year];
+  if(TX&&TX.out){const o=TX.out,fb=-o.fedBal,own=gap,lastPay=(m.ys.filter(s=>!s.virtual).slice(-1)[0]||{}).payDate,stale=lastPay&&(!TX.pxrAsOf||TX.pxrAsOf<lastPay);
+    const res=v=>v>0.5?`<span class="down">owe ${fmt0(v)}</span>`:v<-0.5?`<span class="up">refund ${fmt0(-v)}</span>`:"even";
+    const owe2=fb>0.5;setSum("tax",(owe2?`<span class="warn">Owe <strong>${fmt0(fb)}</strong></span>`:`Refund <strong>${fmt0(-fb)}</strong>`)+` · Tax X-Ray`);
+    $("taxOut").innerHTML=`<div class="verdict ${owe2?"owe":"refund"}"><span class="eyebrow">Tax X-Ray: ${m.remaining?(owe2?"projected to owe":"projected refund"):(owe2?"owed":"refund")}</span><span class="big">${fmt0(Math.abs(fb))}</span>
+      <span class="note">Federal, from Tax X-Ray on ${nice(TX.at)}${TX.at&&TX.at.slice(0,4)!==String(state.year)?", "+TX.at.slice(0,4):""}. Its W-4 tool shows what to change.</span></div>
+      ${stale?`<div class="rv-banner warn">${TX.pxrAsOf?`Tax X-Ray has your stubs through ${nice(TX.pxrAsOf)}; you've added newer ones here.`:"Tax X-Ray's wages weren't sent from here, so they may not match your stubs."} Tap Send to Tax X-Ray, apply it there, then send the results back.</div>`:""}
+      <div class="tbl-wrap"><table class="txres"><thead><tr><th></th><th class="n">Tax</th><th class="n">Paid</th><th class="n">Result</th></tr></thead><tbody>
+        <tr><td>Federal</td><td class="n">${fmt0(o.fedTotal)}</td><td class="n">${fmt0(o.fedPaid)}</td><td class="n">${res(-o.fedBal)}</td></tr>
+        <tr><td>Ohio</td><td class="n">${fmt0(o.ohTax)}</td><td class="n">${fmt0(o.ohPaid)}</td><td class="n">${res(-o.ohBal)}</td></tr>
+        <tr><td>Local</td><td class="n">${fmt0(o.locTax)}</td><td class="n">${fmt0(o.locPaid)}</td><td class="n">${res(-o.locBal)}</td></tr>
+        <tr class="total"><td>All three</td><td class="n">${fmt0(o.total)}</td><td class="n">${fmt0(o.fedPaid+o.ohPaid+o.locPaid)}</td><td class="n">${res(-o.bal)}</td></tr></tbody></table></div>
+      <details class="ohbox"><summary>Paycheck X-Ray's own math ${Math.abs(own-fb)<25?`<span class="up">· matches</span>`:`<span class="muted">· ${fmt0(Math.abs(own-fb))} ${own>fb?"more owed":"less owed"}</span>`}</summary>
+        <div class="tbl-wrap"><table><tbody>${rows.map(r=>`<tr${r[2]?' class="total"':""}><td>${r[0]}</td><td class="n">${fmt0(r[1])}</td></tr>`).join("")}<tr class="total"><td>${own>0.5?"Owe":"Refund"}</td><td class="n">${fmt0(Math.abs(own))}</td></tr></tbody></table></div>
+        <p class="note">Same inputs as Tax X-Ray; used here for the bonus, next-dollar and what-if figures. ${Math.abs(own-fb)>=25?(stale?"The difference is the newer stubs.":"A small difference can come from rules only Tax X-Ray handles, such as the SALT limit, Ohio business income or the overtime deduction."):""}</p></details>`;
+    return}
   const owe=gap>0.5;
   setSum("tax",owe?`<span class="warn">${m.remaining?"Projected to owe":"Estimated owed"} <strong>${fmt0(gap)}</strong></span>`:`Projected refund <strong>${fmt0(-gap)}</strong>`);
   $("taxOut").innerHTML=`<div class="verdict ${owe?"owe":"refund"}"><span class="eyebrow">${m.remaining?(owe?"Projected to owe":"Projected refund"):(owe?`Estimated owed for ${state.year}`:`Estimated refund for ${state.year}`)}</span><span class="big">${fmt0(Math.abs(gap))}</span>
@@ -2145,6 +2163,26 @@ function txCode(y){const d=txPayload(y);if(!d)return null;return"PXR1:"+btoa(une
 $("txSend").addEventListener("click",async()=>{const code=txCode(state.year),msg=$("txMsg");if(!code)return;$("txOpen").href="/Tax-X-Ray/#"+code;
   let ok=false;try{await navigator.clipboard.writeText(code);ok=true}catch(e){}
   msg.hidden=false;msg.innerHTML=ok?`<b>Copied.</b> Open Tax X-Ray, tap <b>From Paycheck X-Ray</b> on W-2 income, check the numbers and apply. In a browser, Open Tax X-Ray carries them along too.`:`Copy didn't work here. Use Open Tax X-Ray, which carries the numbers in the link.`});
+/* Inputs that live in Tax X-Ray: say where this year's came from */
+function renderTxSrc(y){const TX=(state.settings.txr||{})[y],t=taxIn(y),L=((state.settings.loc||{}).y||{})[y]||{};
+  const from=TX?`From Tax X-Ray, ${nice(TX.at)}. Change these in Tax X-Ray, then tap Get from Tax X-Ray.`:`Set in Tax X-Ray, then tap Get from Tax X-Ray on Taxes → Withholding.`;
+  const parts=[+t.otherInc?`other income ${fmt0(+t.otherInc)}`:"",t.dedTotal!=null?`${t.dedItem?"itemized":"standard"} deductions ${fmt0(+t.dedTotal)}`:+t.itemDed?`itemized ${fmt0(+t.itemDed)}`:"",+t.credits?`credits ${fmt0(+t.credits)}`:"",+t.estPaid?`estimated payments ${fmt0(+t.estPaid)}`:"",+t.otherWH?`other withholding ${fmt0(+t.otherWH)}`:"",+t.otherTax?`other taxes ${fmt0(+t.otherTax)}`:""].filter(Boolean);
+  $("txSrcTax").innerHTML=`<b>${y} inputs:</b> ${parts.length?parts.join(" · "):"none besides your stubs"}. ${from}`;
+  $("txSrcSide").innerHTML=`<b>Business:</b> income ${fmt0(+t.seInc||0)}, expenses ${fmt0(+t.seExp||0)}. ${from}`;
+  $("txSrcOh").innerHTML=`<b>Rates:</b> school district ${L.sdRate!=null?L.sdRate+"%":"from your stubs"}${L.sdBase?` (${L.sdBase==="earned"?"earned income":"traditional"})`:""}${L.cityRate?`, city ${L.cityRate}%`:""}. ${from}`+(TX&&TX.out?` <b>Tax X-Ray:</b> Ohio ${-TX.out.ohBal>0.5?`owe ${fmt0(-TX.out.ohBal)}`:`refund ${fmt0(TX.out.ohBal)}`}, local ${-TX.out.locBal>0.5?`owe ${fmt0(-TX.out.locBal)}`:`refund ${fmt0(TX.out.locBal)}`}.`:"")}
+/* Get from Tax X-Ray: read the code it copied (or carried in the link) */
+function txrDecode(t){const m=/TXR1:([A-Za-z0-9_\-]+)/.exec(String(t||""));if(!m)return null;
+  try{const d=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,"+").replace(/_/g,"/")))));return d&&d.app==="Tax X-Ray"&&d.year&&d.in&&d.out?d:null}catch(e){return null}}
+function txrImport(d){const y=+d.year,I=d.in;state.settings.txr=state.settings.txr||{};state.settings.txr[y]={at:d.at,pxrAsOf:d.pxrAsOf,status:d.status,in:I,out:d.out};
+  const T=state.settings.tax=state.settings.tax||{},cur=Object.assign({},T[y]||{});
+  Object.assign(cur,{seInc:Math.max(0,+I.seInc||0),seExp:Math.max(0,+I.seExp||0),seProfit:Math.max(0,+I.seProfit||0),otherInc:Math.max(0,+I.otherInc||0),estPaid:Math.max(0,+I.estPaid||0),credits:Math.max(0,+I.credits||0),dedTotal:Math.max(0,+I.dedTotal||0),dedItem:!!I.itemized,otherWH:0,otherTax:0});delete cur.itemDed;T[y]=cur;
+  const L=state.settings.loc=state.settings.loc||{},LY=L.y=L.y||{};LY[y]=Object.assign({},LY[y]||{},{sdRate:+I.sdRate||0,sdBase:I.sdBase==="earned"?"earned":"trad",cityRate:+I.cityRate||0,cityCredit:+I.cityCredit||0,cityPaid:+I.locEst||0});
+  save();state.year=y;if(state.tab!=="taxes")setTab("taxes");render();
+  const msg=$("txMsg");msg.hidden=false;msg.innerHTML=`<b>Got your ${y} results from Tax X-Ray.</b> ${(d.status||"single")!=="single"?"Tax X-Ray is set to a filing status other than Single; Paycheck X-Ray's own math assumes Single.":""}`}
+$("txGet").addEventListener("click",async()=>{let t="";try{if(navigator.clipboard&&navigator.clipboard.readText)t=await navigator.clipboard.readText()}catch(e){}
+  const d=txrDecode(t);if(d){txrImport(d);return}const msg=$("txMsg");msg.hidden=false;
+  msg.innerHTML=`Nothing from Tax X-Ray to read. In Tax X-Ray tap <b>Send results to Paycheck X-Ray</b>, then tap Get from Tax X-Ray here, or paste what it copied:<textarea id="txPaste" rows="3" style="width:100%;margin-top:6px" placeholder="TXR1:…"></textarea><button type="button" class="btn small" id="txPasteGo" style="margin-top:6px">Read</button>`;
+  $("txPasteGo").onclick=()=>{const d2=txrDecode($("txPaste").value);if(d2)txrImport(d2);else toast("That isn't from Tax X-Ray")}});
 /* What you keep of the next dollar: tax on one more dollar of pay, and what pre-tax saving gives back */
 function renderKeep(m,y){
   const sec=document.querySelector('section[data-k="keep"]');if(state.tab!=="taxes"||!m.latest||!m.reg){sec.hidden=true;return}
@@ -2525,7 +2563,7 @@ function renderMain(){
   $("age").value=ageFor(y)||"";["otherInc","estPaid","otherWH","otherTax"].forEach(k=>{const el=$(k);if(document.activeElement!==el)el.value=taxIn(y)[k]||0});
   {const DC=dedCr(y),t=(state.settings.tax||{})[y]||{};[["itemDed","item"],["credits","cr"]].forEach(([k,dk])=>{const el=$(k);if(document.activeElement===el)return;el.value=t[k]!=null&&t[k]!==""?t[k]:"";el.placeholder=DC[dk].from!=null&&DC[dk].from!==y?`${fmt0(DC[dk].v)} (${DC[dk].from})`:(k==="itemDed"?"Standard":"0")})}$("seShow").textContent=fmt0(+taxIn(y).seProfit||0);
   let ma=m;if(state.mode==="cur"){const ck=chosenCheck(m);if(ck&&ck!==m.latest)ma=model(y,ck)}
-  renderCalendar(m,y);renderBreakdown(m);renderChecks(m,y,state.mode==="cur"?chosenCheck(m):null);renderW2(ma,y);renderTax(ma);renderSide(ma,y);renderOhio(ma,y);renderKeep(ma,y);renderReturns();renderMeters(ma);renderWhatIf(ma,y);renderBonusEst(ma,y);renderYearEnd(m,y);renderChanges(m,y);renderHome(m,y);renderRace(m,y);renderFlow(m,y);
+  renderCalendar(m,y);renderBreakdown(m);renderChecks(m,y,state.mode==="cur"?chosenCheck(m):null);renderW2(ma,y);renderTax(ma);renderTxSrc(y);renderSide(ma,y);renderOhio(ma,y);renderKeep(ma,y);renderReturns();renderMeters(ma);renderWhatIf(ma,y);renderBonusEst(ma,y);renderYearEnd(m,y);renderChanges(m,y);renderHome(m,y);renderRace(m,y);renderFlow(m,y);
   {const ny=nextYear();$("nyBox").innerHTML=ny;const sec=document.querySelector('section[data-k="nextyr"]');if(!ny)sec.hidden=true;else{const t=sec.querySelector(".tog span");if(t)t.textContent=`Next year, ${y+1}`}}
   if(tab!=="year"&&tab!=="taxes")$("chkBar").hidden=true;
   renderRetire();renderLastYr();renderSsBen();renderSsRec();
@@ -2631,6 +2669,8 @@ document.querySelectorAll("#yoyView .tbl-wrap").forEach((w,i)=>{const sec=w.clos
   const set=open=>{w.classList.toggle("tbl-off",!open);b.textContent=open?"Hide table ▴":"Show table ▾";b.setAttribute("aria-expanded",String(open))};
   set(!!ui[key]);b.addEventListener("click",()=>{const open=w.classList.contains("tbl-off");set(open);setOpen(key,open)});w.before(b)});
 load();syncInputs();render();
+/* opened from Tax X-Ray's link: take its results, then drop them from the address */
+{const d=txrDecode(decodeURIComponent(location.hash||""));if(d){history.replaceState(null,"",location.pathname+location.search);txrImport(d)}}
 window.__pxr={parseText,model,breakdown};
 window.PXR={getStubs:()=>state.stubs,addStubs,refresh:()=>render(),removeStub:k=>{const i=state.stubs.findIndex(x=>skey(x)===k);if(i>=0){state.stubs.splice(i,1);save()}},skey,isExtra,fmt,nice,esc,openAdd:()=>{if(state.tab!=="stubs")setTab("stubs");const sec=document.querySelector('section[data-k="add"]');if(sec){applyPanel(sec,true);setOpen("add",true)}}};
 })();
