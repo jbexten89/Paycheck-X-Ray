@@ -513,10 +513,18 @@ function renderCheckUI(m){
   $("sdTbl").innerHTML=h+"</tbody>";
   if(s.note)$("sdMeta").innerHTML+=`<span style="flex-basis:100%"><b>${esc(s.noteTitle||"Note")}:</b> ${esc(s.note)}</span>`;
 }
+/* the same year with its bonus checks taken out: their lines come off year to date and full year */
+function withoutChecks(m,bx){const off=p=>bx.reduce((a,s)=>a+s.items.filter(p).reduce((b,i)=>b+(+i.cur||0),0),0);
+  return Object.assign({},m,{val:(p,f)=>f==="cur"?m.val(p,f):r2(m.val(p,f)-off(p))})}
 function renderBreakdown(m){
   if(state.mode==="cur")m=checkModel(m);
   const f=state.mode;["cur","ytd","proj"].forEach(k=>$("m-"+k).setAttribute("aria-pressed",String(k===f)));
+  const bx=f==="cur"?[]:m.ys.filter(isBonusCheck),hasB=bx.length>0,noB=hasB&&!!state.noBonus;
+  $("bonusSeg").hidden=!hasB;document.querySelectorAll("#bonusSeg [data-nb]").forEach(b=>b.setAttribute("aria-pressed",String((b.dataset.nb==="1")===noB)));
+  const mW=m,mN=hasB?withoutChecks(m,bx):m;m=noB?mN:mW;
   const b=breakdown(m,f);const g=b.gross||1;
+  const ob=hasB?breakdown(noB?mW:mN,f):null,og=ob?ob.gross||1:1,oWord=noB?"with bonus":"without bonus",om=noB?mW:mN;
+  const alt=v=>ob?`<small class="alt">${v} ${oWord}</small>`:"";
   const shown=CATS.filter(([k])=>b.parts[k]>0.004);
   $("bar").innerHTML=shown.map(([k,l,c])=>`<div style="width:${(b.parts[k]/g*100).toFixed(3)}%;background:var(${c})" title="${l}: ${fmt(b.parts[k])}"></div>`).join("");
   $("bar").setAttribute("aria-label",shown.map(([k,l])=>`${l} ${Math.round(b.parts[k]/g*100)}%`).join(", "));
@@ -528,14 +536,15 @@ function renderBreakdown(m){
       .map(i=>({n:subName(i),v:m.val(j=>j.sec===i.sec&&j.label===i.label,f)})).filter(x=>x.v>0.004).sort((a,b)=>b.v-a.v);
     return lines.length>1?lines.map(x=>`<div class="bd-row sub"><span></span><span>${esc(x.n)}</span><span class="num">${fmt(x.v)}</span><span class="num pct">${(x.v/g*100).toFixed(1)}%</span></div>`).join(""):""};
   $("bdList").innerHTML=shown.map(([k,l,c])=>{const sb=subs(k);return grpRow("ee-"+k,c,l,fmt(b.parts[k]),(b.parts[k]/g*100).toFixed(1)+"%",!!sb)+sb+"</div>"}).join("");
-  setSum("gross",`<strong>${fmt0(b.parts.net)}</strong> take-home of ${fmt0(b.gross)} · ${f==="cur"?`check of ${nice(m.reg.payDate)}`:f==="ytd"?"so far":m.partial?`through ${nice(m.latest.payDate)}`:"full year"}`);
+  setSum("gross",`<strong>${fmt0(b.parts.net)}</strong> take-home of ${fmt0(b.gross)}${noB?" without bonus":""} · ${f==="cur"?`check of ${nice(m.reg.payDate)}`:f==="ytd"?"so far":m.partial?`through ${nice(m.latest.payDate)}`:"full year"}`);
   const label=f==="cur"?`${isExtra(m.reg)?(isBonusCheck(m.reg)?"Bonus check":"Extra check"):"Check"} of ${nice(m.reg.payDate)}`:f==="ytd"?`Through ${nice(m.latest.payDate)}`:(m.partial?`Through ${nice(m.latest.payDate)}`:m.remaining?`Projected to Dec 31`:`Full year ${state.year}`);
   const sub=f==="proj"&&!m.partial&&m.remaining?`gross · ${m.remaining} paydays left`:f==="proj"&&m.partial?"gross · rest not loaded":"gross pay";
   const totalTax=b.parts.fed+b.parts.fica+b.parts.state;
-  $("bdStats").innerHTML=`<div class="stat"><small>${label}</small><b>${fmt(b.gross)}</b><small>${sub}</small></div>
-    <div class="stat"><small>Kept</small><b>${(b.parts.net/g*100).toFixed(1)}%</b><small>as take-home</small></div>
-    <div class="stat"><small>All taxes</small><b>${(totalTax/g*100).toFixed(1)}%</b><small>${fmt0(totalTax)}</small></div>
-    <div class="stat"><small>You saved</small><b>${((b.parts.ret+m.val(isHSA,f))/g*100).toFixed(1)}%</b><small>401(k) + HSA</small><small>${((b.parts.ret+m.val(isHSA,f)+m.val(isErRet,f)+m.val(isHSAer,f))/g*100).toFixed(1)}% with employer</small></div>`;
+  const oTax=ob?ob.parts.fed+ob.parts.fica+ob.parts.state:0,sv=(mm,bb)=>bb.parts.ret+mm.val(isHSA,f),svE=(mm,bb)=>sv(mm,bb)+mm.val(isErRet,f)+mm.val(isHSAer,f);
+  $("bdStats").innerHTML=`<div class="stat"><small>${label}${noB?", without bonus":""}</small><b>${fmt(b.gross)}</b><small>${sub}</small>${alt(fmt0(og))}</div>
+    <div class="stat"><small>Kept</small><b>${(b.parts.net/g*100).toFixed(1)}%</b><small>as take-home · ${fmt0(b.parts.net)}</small>${alt((ob?ob.parts.net/og*100:0).toFixed(1)+"%")}</div>
+    <div class="stat"><small>All taxes</small><b>${(totalTax/g*100).toFixed(1)}%</b><small>${fmt0(totalTax)}</small>${alt((oTax/og*100).toFixed(1)+"%")}</div>
+    <div class="stat"><small>You saved</small><b>${(sv(m,b)/g*100).toFixed(1)}%</b><small>401(k) + HSA</small><small>${(svE(m,b)/g*100).toFixed(1)}% with employer</small>${ob?alt((sv(om,ob)/og*100).toFixed(1)+"%"):""}</div>`;
   const lv=erLive(m),er=r2(m.val(i=>(i.sec==="memo"||isPerk(i)||isGtl(i))&&lv(i),f)+erTaxes(m,f).tot),erRet=m.val(isErRet,f);
   renderEmployer(m,f,b.gross,er);
   void erRet;renderCheckUI(m);
@@ -2552,6 +2561,8 @@ $("saveBackup").addEventListener("click",async()=>{
 $("copyBackup").addEventListener("click",()=>{const json=JSON.stringify({stubs:pureStubs(),settings:state.settings});markBackup();const out=$("backupOut");
   const fallback=()=>{out.hidden=false;out.value=json;out.focus();out.select();toast("Select-all is ready. Copy this text and keep it somewhere safe.")};
   try{navigator.clipboard.writeText(json).then(()=>{out.hidden=true;toast("Backup copied. Paste it into the box above to restore.")},fallback)}catch(e){fallback()}});
+$("bonusSeg").addEventListener("click",e=>{const b=e.target.closest("[data-nb]");if(!b)return;state.noBonus=b.dataset.nb==="1";setOpen("noBonus",state.noBonus);render()});
+state.noBonus=!!ui.noBonus;
 $("m-cur").closest(".seg").addEventListener("click",e=>{const b=e.target.closest("[data-mode]");if(!b)return;state.mode=b.dataset.mode;render()});
 $("yearSel").addEventListener("change",e=>{keepPos(()=>{state.year=Number(e.target.value);state.checkKey=null;render()})});
 const stepYear=d=>{const ys=[...new Set(state.stubs.map(s=>Number(s.payDate.slice(0,4))))].sort((a,b)=>a-b);const n=ys[ys.indexOf(state.year)+d];if(n)keepPos(()=>{state.year=n;state.checkKey=null;render()})};
