@@ -1926,7 +1926,7 @@ function jumpTo(i){
 let spyOn=-1,jumpHold=null,jumpFix=0;
 const DESK=matchMedia("(min-width:1100px)");
 document.addEventListener("keydown",e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;if(document.querySelector(".yir:not([hidden])"))return;
-  const tabs=["year","plan","all"];
+  const tabs=["year","plan","all","stubs"];
   if(/^[1-4]$/.test(e.key)){const b=document.querySelector(`#tabBar [data-tab="${tabs[+e.key-1]}"]`);if(b){b.click();e.preventDefault()}}
   else if(e.key==="ArrowLeft"||e.key==="ArrowRight"){const b=$(e.key==="ArrowLeft"?"yearPrev":"yearNext");if(b&&!$("yearField").hidden&&!b.disabled){b.click();e.preventDefault()}}
   else if(e.key==="h"||e.key==="H"){$("hideBtn").click();e.preventDefault()}});
