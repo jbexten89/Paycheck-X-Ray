@@ -659,7 +659,9 @@ function runChecks(m,y){
     const prevOk=prev&&((gap>=6&&gap<=19)||prev.payDate===s.payDate||(before&&before!==prev&&addDays(before.payDate,14)===s.payDate&&m.grp.get(before)!==emp));
     if(newEmp)out.push(["info",`New employer on ${nice(s.payDate)}`,`${s.employer||"Unnamed employer"}${before.employer?` (was ${before.employer})`:""}. Year-to-date totals restart, and you'll get a separate W-2 from each.`]);
     if(first||prevOk){for(const i of s.items){if(i.ytd==null)continue;ytdChecked++;
-      const pi=prevOk?prev.items.find(j=>j.sec===i.sec&&j.label===i.label):null;
+      let pi=prevOk?prev.items.find(j=>j.sec===i.sec&&j.label===i.label):null;
+      /* a line missing from the check before (a bonus check often leaves out lines with nothing this check): use the latest earlier stub that has it */
+      if(prevOk&&(!pi||pi.ytd==null)){for(let k=sameEmp.length-2;k>=0;k--){const q=sameEmp[k].items.find(j=>j.sec===i.sec&&j.label===i.label);if(q&&q.ytd!=null){pi=q;break}}}
       if(s.conversion&&!pi){ytdChecked--;continue}const exp=r2((pi&&pi.ytd!=null?pi.ytd:0)+i.cur);
       if(Math.abs(exp-i.ytd)>0.02){ytdBad++;out.push(["bad",`${nice(s.payDate)}: ${i.label} year-to-date jumped`,`Expected ${fmt(exp)} (previous YTD plus this check), stub shows ${fmt(i.ytd)}. Off by ${fmt(i.ytd-exp)}.`])}}}
     const Y=(p)=>s.items.filter(p).reduce((a,i)=>a+(i.ytd!=null?i.ytd:i.cur),0);
