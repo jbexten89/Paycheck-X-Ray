@@ -1323,8 +1323,8 @@ function renderStubs(){
   if(state.tab!=="stubs"){$("stubTbl").innerHTML="";return}
   $("stubTbl").innerHTML=`<thead><tr><th>Pay date</th><th class="n">Gross</th><th class="n">Net</th><th></th></tr></thead><tbody>`+
     ys.map(s=>{const g=s.items.filter(i=>i.sec==="earnings").reduce((a,i)=>a+i.cur,0);
-      const k=skey(s);return`<tr><td>${nice(s.payDate)}, ${s.payDate.slice(0,4)}${s.kind==="Additional"?' <span class="muted">· extra</span>':""}</td><td class="n">${fmt(g)}</td><td class="n">${s.net?fmt(s.net.cur):"—"}</td>
-      <td class="n"><button class="btn ghost small${armed===k?" danger":""}" data-del="${esc(k)}">${armed===k?"Confirm":"Remove"}</button></td></tr>`}).join("")+`</tbody>`;
+      const k=skey(s);return`<tr><td style="white-space:nowrap">${nice(s.payDate)}, ${s.payDate.slice(0,4)}${s.kind==="Additional"?' <span class="muted">· extra</span>':""}</td><td class="n">${fmt(g)}</td><td class="n">${s.net?fmt(s.net.cur):"—"}</td>
+      <td class="n" style="white-space:nowrap"><button class="btn ghost small" data-edit="${esc(k)}">Edit</button> <button class="btn ghost small${armed===k?" danger":""}" data-del="${esc(k)}">${armed===k?"Confirm":"Remove"}</button></td></tr>`}).join("")+`</tbody>`;
 }
 
 /* ---------- year over year ---------- */
@@ -2533,7 +2533,8 @@ $("pdfIn").addEventListener("change",async e=>{
   if(all.length){addStubs(all);toast(`Read ${all.length} stub${all.length>1?"s":""} from PDF.`+(fails.length?` Couldn't read: ${fails.join(", ")}.`:""),!!fails.length)}
   else toast(`Couldn't find statement text in ${fails.join(", ")}. A scanned or photographed PDF has no text layer; print the statement to PDF from the portal instead.`,true);
 });
-$("stubTbl").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b)return;const d=b.dataset.del;
+$("stubTbl").addEventListener("click",e=>{const ed=e.target.closest("[data-edit]");if(ed){const s=state.stubs.find(x=>skey(x)===ed.dataset.edit);if(s&&window.PXR_PHOTO)window.PXR_PHOTO.edit(JSON.parse(JSON.stringify(s)));return}
+  const b=e.target.closest("[data-del]");if(!b)return;const d=b.dataset.del;
   if(armed===d){memoClear();state.stubs=state.stubs.filter(s=>skey(s)!==d);armed=null;save();render();toast(`Removed ${nice(d.slice(0,10))}.`)}else{armed=d;renderStubs()}});
 let clearArmed=false;
 $("clearAll").addEventListener("click",()=>{if(!clearArmed){clearArmed=true;$("clearAll").textContent="Confirm clear";return}
@@ -2603,5 +2604,5 @@ document.querySelectorAll("#yoyView .tbl-wrap").forEach((w,i)=>{const sec=w.clos
   set(!!ui[key]);b.addEventListener("click",()=>{const open=w.classList.contains("tbl-off");set(open);setOpen(key,open)});w.before(b)});
 load();syncInputs();render();
 window.__pxr={parseText,model,breakdown};
-window.PXR={getStubs:()=>state.stubs,addStubs,skey,isExtra,fmt,nice,esc,openAdd:()=>{if(state.tab!=="stubs")setTab("stubs");const sec=document.querySelector('section[data-k="add"]');if(sec){applyPanel(sec,true);setOpen("add",true)}}};
+window.PXR={getStubs:()=>state.stubs,addStubs,removeStub:k=>{const i=state.stubs.findIndex(x=>skey(x)===k);if(i>=0){state.stubs.splice(i,1);save()}},skey,isExtra,fmt,nice,esc,openAdd:()=>{if(state.tab!=="stubs")setTab("stubs");const sec=document.querySelector('section[data-k="add"]');if(sec){applyPanel(sec,true);setOpen("add",true)}}};
 })();

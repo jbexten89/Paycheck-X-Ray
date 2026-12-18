@@ -166,7 +166,14 @@
       renderReview();
     }
   }
-  window.PXR_PHOTO = { fromOCR };
+  /* edit a saved stub in the same review screen: every line can be changed, then it replaces the saved one */
+  function edit(stub) {
+    if (!stub) return;
+    const lines = stub.items.map(i => ({ sec: i.sec, label: i.label, cur: i.cur, ytd: i.ytd, status: "ok" }));
+    current = { res: { lines, stub: { payDate: stub.payDate, period: stub.period, kind: stub.kind, net: null }, checks: { sections: {}, consecutive: false } }, tpl: stub, thumb: null, edit: stub };
+    queue = []; qTotal = 0; qPos = 0; renderReview();
+  }
+  window.PXR_PHOTO = { fromOCR, edit };
 
   function num(v) { return v == null || v === "" ? "" : Number(v).toFixed(2); }
   function evaluate() {
@@ -206,18 +213,18 @@
           <td><button class="st ${l.status}" data-rv="ok" data-i="${i}" style="all:unset;cursor:pointer" title="${l.status === "check" ? "Tap after checking it against the photo" : ""}"><span class="st ${l.status}">${st(l)}</span></button></td></tr>`;
       }
     }
-    const banner = ev.allGood ? `<div class="rv-banner ok">Everything checks out against your ${P_.nice(tpl.payDate)} stub and the section totals.</div>`
+    const banner = current.edit ? `<div class="rv-banner ok">Change any amount, then tap Save. Year to date doesn't change when you change this check, so fix both if both are wrong.</div>` : ev.allGood ? `<div class="rv-banner ok">Everything checks out against your ${P_.nice(tpl.payDate)} stub and the section totals.</div>`
       : `<div class="rv-banner warn">${[ev.need ? `${ev.need} line${ev.need > 1 ? "s" : ""} to check` : "", ev.secFail ? `${ev.secFail} section${ev.secFail > 1 ? "s" : ""} not adding up` : "", ev.netOk === false ? "net pay doesn't match" : ""].filter(Boolean).join(" · ")}. Compare the highlighted rows with your stub, fix any numbers, then tap Check to mark them right.</div>`;
     const more = queue.length > 0;
-    show(`<div class="rv-top"><h3>Review stub photo${qTotal > 1 ? ` <span class="muted" style="font-weight:500">${qPos} of ${qTotal}</span>` : ""}</h3>${thumb ? `<img class="rv-img" src="${thumb}" alt="Your stub photo">` : ""}</div>
+    show(`<div class="rv-top"><h3>${current.edit ? "Edit stub" : "Review stub photo"}${qTotal > 1 ? ` <span class="muted" style="font-weight:500">${qPos} of ${qTotal}</span>` : ""}</h3>${thumb ? `<img class="rv-img" src="${thumb}" alt="Your stub photo">` : ""}</div>
       <div class="rv-meta"><label class="field" for="rvDate" style="flex-direction:row;align-items:center;gap:6px">Pay date <input id="rvDate" type="date" value="${res.stub.payDate || ""}"></label>
         <label class="field" for="rvKind" style="flex-direction:row;align-items:center;gap:6px">Type <select id="rvKind"><option${res.stub.kind !== "Additional" ? " selected" : ""}>Normal</option><option${res.stub.kind === "Additional" ? " selected" : ""}>Additional</option></select></label>
-        <span class="muted" style="font-size:13px">Compared with ${P_.nice(tpl.payDate)}</span></div>
+        ${current.edit ? "" : `<span class="muted" style="font-size:13px">Compared with ${P_.nice(tpl.payDate)}</span>`}</div>
       ${banner}
       <div class="tbl-wrap rv"><table><thead><tr><th>Line</th><th class="n">This check</th><th class="n">YTD</th><th></th></tr></thead><tbody>${rows}
         <tr class="sec"><td>Net pay <span class="chk" style="color:${ev.netOk === false ? "var(--amber)" : "var(--good)"}">${ev.netRead == null ? "" : ev.netOk ? "matches deposit" : `deposit read as ${P_.fmt(ev.netRead)}`}</span></td><td class="n">${P_.fmt(ev.net)}</td><td></td><td></td></tr>
       </tbody></table></div>
-      <div class="row-actions"><button class="btn" data-rv="save">${ev.allGood ? "Save stub" : "Save anyway"}${more ? " & next" : ""}</button><button class="btn ghost small" data-rv="addline">Add a missing line</button><button class="btn ghost small" data-rv="cancel">${more ? "Skip" : "Cancel"}</button>${more ? `<button class="btn ghost small" data-rv="stop">Stop</button>` : ""}</div>`);
+      <div class="row-actions"><button class="btn" data-rv="save">${current.edit ? "Save changes" : ev.allGood ? "Save stub" : "Save anyway"}${more ? " & next" : ""}</button><button class="btn ghost small" data-rv="addline">Add a missing line</button><button class="btn ghost small" data-rv="cancel">${more ? "Skip" : "Cancel"}</button>${more ? `<button class="btn ghost small" data-rv="stop">Stop</button>` : ""}</div>`);
   }
 
   function save() {
@@ -230,7 +237,16 @@
     for (const s of SECS) { const its = items.filter(i => i.sec === s); if (its.length) totals[s] = { cur: r2(its.reduce((a, i) => a + i.cur, 0)), ytd: r2(its.reduce((a, i) => a + (i.ytd || 0), 0)) }; }
     const S = s => totals[s] ? totals[s].cur : 0, SY = s => totals[s] ? totals[s].ytd : 0;
     const net = { cur: r2(S("earnings") - S("pretax") - S("posttax") - S("taxes")), ytd: r2(SY("earnings") - SY("pretax") - SY("posttax") - SY("taxes")) };
-    const stub = { payDate: date, period: res.stub.period, kind, payRate: tpl.payRate || null, filing: tpl.filing || null, employer: tpl.employer || undefined, freq: tpl.freq || undefined, items, totals, net, source: "photo" };
+    let stub = { payDate: date, period: res.stub.period, kind, payRate: tpl.payRate || null, filing: tpl.filing || null, employer: tpl.employer || undefined, freq: tpl.freq || undefined, items, totals, net, source: "photo" };
+    if (current.edit) {
+      const old = current.edit;
+      /* keep everything else about the saved stub (notes, source, period, check order) */
+      stub = Object.assign({}, old, { payDate: date, kind, items, totals, net, edited: true });
+      if (P().skey(old) !== P().skey(stub)) P().removeStub(P().skey(old));
+      P().addStubs([stub]); current = null;
+      const t = $("toast"); if (t) { t.hidden = false; t.className = "toast"; t.textContent = `Saved your changes to the ${P().nice(date)} stub.`; }
+      finish(); return;
+    }
     P().addStubs([stub]); qSaved++;
     if (current.thumb) URL.revokeObjectURL(current.thumb); current = null;
     const t = $("toast"); if (t) { t.hidden = false; t.className = "toast"; t.textContent = `Saved the ${P().nice(date)} stub from your photo${qTotal > 1 ? ` (${qPos} of ${qTotal})` : ""}.`; }
