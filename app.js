@@ -210,7 +210,21 @@ function empGroups(ys){
 
 /* ---------- year model ---------- */
 const isExtra=s=>s.kind==="Additional";
-function yearStubs(y){return sortStubs(state.stubs.filter(s=>s.payDate.slice(0,4)==String(y)))}
+/* Next year before its first check: a forecast from your latest regular check (with Next year's raise), repeated every payday.
+   Only the Taxes tab offers it, so its boxes can be filled in ahead of time. Nothing is stored. */
+const lastStubYear=()=>state.stubs.reduce((a,s)=>Math.max(a,+s.payDate.slice(0,4)),0);
+function forecastStub(y){const regs=sortStubs(state.stubs.filter(s=>s.payDate.slice(0,4)==String(y-1)&&!isExtra(s)));const r=regs[regs.length-1];if(!r)return null;
+  const pd=payDates(y).find(d=>d.startsWith(y+""));if(!pd)return null;const f=1+(+state.settings.nextRaise||0)/100;
+  const scale=i=>i.sec==="earnings"||isRet(i)||isErRet(i)||isSS(i)||isMedi(i)||isStateLocal(i)||isFed(i);
+  /* dated Jan 1 with nothing paid yet, so every payday of the year is still ahead */
+  const items=r.items.map(i=>{const cur=r2((+i.cur||0)*(scale(i)?f:1));return Object.assign({},i,{cur,ytd:0})});
+  const S=sec=>r2(items.filter(i=>i.sec===sec).reduce((a,i)=>a+i.cur,0)),net=r2(S("earnings")-S("pretax")-S("posttax")-S("taxes"));
+  return Object.assign({},r,{payDate:y+"-01-01",kind:"Normal",items,net:{cur:net,ytd:0},virtual:true,from:r.payDate,raise:f-1,firstPay:pd})}
+let fcBusy=false,fcMemo=null;
+function yearStubs(y){const ys=sortStubs(state.stubs.filter(s=>s.payDate.slice(0,4)==String(y)));
+  if(!ys.length&&!fcBusy&&y===lastStubYear()+1){const key=y+"|"+state.stubs.length+"|"+(state.settings.nextRaise||0);
+    if(!fcMemo||fcMemo.key!==key){fcBusy=true;try{fcMemo={key,v:forecastStub(y)}}finally{fcBusy=false}}if(fcMemo.v)return[fcMemo.v]}
+  return ys}
 const isSemi=s=>/^semi/i.test(s.freq||"");
 function payDates(y){const k="p"+y;if(!MEMO.has(k))MEMO.set(k,payDatesCalc(y));return MEMO.get(k).slice()}
 function payDatesCalc(y){
@@ -2477,6 +2491,9 @@ $("vcpAdd").addEventListener("click",()=>{const V=state.settings.vcp=state.setti
 
 function renderMain(){
   const years=[...new Set(state.stubs.map(s=>Number(s.payDate.slice(0,4))))].sort();
+  /* next year shows up on the Taxes tab, as a forecast, until its first check arrives */
+  const FY=years.length?years[years.length-1]+1:null;if(FY&&state.tab==="taxes"&&forecastStub(FY))years.push(FY);
+  if(FY&&state.year===FY&&state.tab!=="taxes")state.year=years.filter(y=>y<FY).pop();
   if(!state.year||!years.includes(state.year))state.year=years[years.length-1]||new Date().getFullYear();
   $("yearSel").innerHTML=(years.length?[...years].reverse():[state.year]).map(y=>`<option${y===state.year?" selected":""}>${y}</option>`).join("");
   {const i=years.indexOf(state.year);$("yearPrev").disabled=i<=0;$("yearNext").disabled=i<0||i>=years.length-1}
@@ -2487,6 +2504,7 @@ function renderMain(){
   if(!m.latest){$("yirBar").hidden=true;panels.forEach(p=>p.hidden=true);$("chkBar").hidden=true;$("yoyView").hidden=true;$("tabBar").hidden=true;$("yearField").hidden=true;$("emptyNote").hidden=false;if(addSec){addSec.hidden=false;applyPanel(addSec,true)}return}
   $("emptyNote").hidden=true;$("tabBar").hidden=false;
   const tab=state.tab,all=tab==="all";
+  {const fc=$("fcNote"),v=m.latest&&m.latest.virtual;fc.hidden=!(v&&tab==="taxes");if(v)fc.innerHTML=`<b>${y} is a forecast.</b> No ${y} checks yet, so it repeats your ${nice(m.latest.from)} check${m.latest.raise?` with a ${(m.latest.raise*100).toFixed(1).replace(/\.0$/,"")}% raise (from Plan → Next year)`:""} for all ${m.remaining} paydays, using ${y}'s tax tables. Anything you enter here is saved for ${y}. Bonuses aren't included.`}
   $("tabBar").querySelectorAll("[data-tab]").forEach(b=>{const on=b.dataset.tab===tab;b.classList.toggle("on",on);if(on)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
   $("yearField").hidden=!(tab==="year"||tab==="plan"||tab==="taxes");$("yoyView").hidden=!all;if(tab!=="year"&&tab!=="taxes")$("chkBar").hidden=true;
   $("stubsBtn").setAttribute("aria-pressed",String(tab==="stubs"));
