@@ -1871,12 +1871,12 @@ document.addEventListener("click",e=>{
   if(e.target.closest("#yoyView .tog")){setTimeout(renderYoy,0);return}
   const rb=e.target.closest("#yoyReal [data-real]");if(rb){state.real=rb.dataset.real==="1";setOpen("real",state.real);renderYoy();return}
 });
-const TAB_OF={returns:"off",flow:"year",race:"year",yoyEarn:"plan",keep:"off",tax:"off",w2:"year",side:"off",ohtax:"off",whatif:"plan",bonusEst:"plan",nextyr:"plan",retire:"plan",lastyr:"plan",ssben:"plan",sscap:"plan",add:"stubs"};
+const TAB_OF={home:"check",changes:"check",checks:"check",returns:"off",flow:"year",race:"year",yoyEarn:"plan",keep:"off",tax:"off",w2:"year",side:"off",ohtax:"off",whatif:"plan",bonusEst:"plan",nextyr:"plan",retire:"plan",lastyr:"plan",ssben:"plan",sscap:"plan",add:"stubs"};
 const tabOf=el=>(el.dataset&&el.dataset.tab)||TAB_OF[el.dataset&&el.dataset.k]||"year";
 function setTab(t){if(t===state.tab){window.scrollTo({top:0,behavior:"smooth"});return}state.tab=t;state.view=t==="all"?"all":"year";setOpen("tab",t);render();window.scrollTo(0,0)}
 function setView(v){setTab(v==="all"?"all":"year")}
 $("tabBar").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)setTab(b.dataset.tab)});
-$("stubsBtn").addEventListener("click",()=>setTab(state.tab==="stubs"?"year":"stubs"));
+$("stubsBtn").addEventListener("click",()=>setTab(state.tab==="stubs"?"check":"stubs"));
 let rzT;window.addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(state.view==="all")renderYoy();if(state.tab==="plan")renderSsRec()},150)});
 
 /* ---------- main render ---------- */
@@ -1929,8 +1929,8 @@ function jumpTo(i){
 let spyOn=-1,jumpHold=null,jumpFix=0;
 const DESK=matchMedia("(min-width:1100px)");
 document.addEventListener("keydown",e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;if(document.querySelector(".yir:not([hidden])"))return;
-  const tabs=["year","plan","all","stubs"];
-  if(/^[1-4]$/.test(e.key)){const b=document.querySelector(`#tabBar [data-tab="${tabs[+e.key-1]}"]`);if(b){b.click();e.preventDefault()}}
+  const tabs=["check","year","plan","all","stubs"];
+  if(/^[1-5]$/.test(e.key)){const b=document.querySelector(`#tabBar [data-tab="${tabs[+e.key-1]}"]`);if(b){b.click();e.preventDefault()}}
   else if(e.key==="ArrowLeft"||e.key==="ArrowRight"){const b=$(e.key==="ArrowLeft"?"yearPrev":"yearNext");if(b&&!$("yearField").hidden&&!b.disabled){b.click();e.preventDefault()}}
   else if(e.key==="h"||e.key==="H"){$("hideBtn").click();e.preventDefault()}});
 function spy(){
@@ -2017,7 +2017,7 @@ function stubChanges(s){
   if(out.length===1)add("info","Nothing else changed","","Same pay and the same deductions as last time.");
   return out}
 function renderChanges(m,y){
-  const sec=document.querySelector('section[data-k="changes"]');if(state.tab!=="year"||!m.latest){sec.hidden=true;return}
+  const sec=document.querySelector('section[data-k="changes"]');if(state.tab!=="check"||!m.latest){sec.hidden=true;return}
   const s=state.mode==="cur"?chosenCheck(m):m.latest,L=stubChanges(s);
   const ic={up:"▲",down:"▼",warn:"!",info:"•",head:"$"};
   $("chgFor").textContent=`${isExtra(s)?(isBonusCheck(s)?"Bonus check":"Extra check"):"Check"} of ${nice(s.payDate)}`;
@@ -2031,7 +2031,7 @@ function goSection(k){const el=document.querySelector(`section[data-k="${k}"]`);
   const i=jumpList.findIndex(j=>j.el&&j.el.dataset.k===k);if(i>=0)jumpTo(i)}
 function renderHome(m,y){
   const sec=document.querySelector('section[data-k="home"]'),years=[...new Set(state.stubs.map(x=>+x.payDate.slice(0,4)))],last=Math.max(...years);
-  if(state.tab!=="year"||y!==last||!m.latest){sec.hidden=true;return}
+  if(state.tab!=="check"||y!==last||!m.latest){sec.hidden=true;return}
   const s=m.latest,p=isExtra(s)?null:prevRegular(s),net=x=>x&&x.net?+x.net.cur||0:0,dn=p?net(s)-net(p):null;
   const nxt=[...payDates(y),...payDates(y+1)].filter(d=>d>todayISO).sort()[0],days=nxt?Math.round((dObj(nxt)-dObj(todayISO))/864e5):null;
   const T=null;/* what you'll owe or get back lives in Tax X-Ray */
@@ -2531,7 +2531,7 @@ function renderMain(){
   $("emptyNote").hidden=true;$("tabBar").hidden=false;
   const tab=state.tab,all=tab==="all";
   $("tabBar").querySelectorAll("[data-tab]").forEach(b=>{const on=b.dataset.tab===tab;b.classList.toggle("on",on);if(on)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
-  $("yearField").hidden=!(tab==="year"||tab==="plan");$("yoyView").hidden=!all;if(tab!=="year")$("chkBar").hidden=true;
+  $("yearField").hidden=!(tab==="check"||tab==="year"||tab==="plan");$("yoyView").hidden=!all;if(tab!=="year")$("chkBar").hidden=true;
   $("stubsBtn").setAttribute("aria-pressed",String(tab==="stubs"));
   panels.forEach(p=>p.hidden=tabOf(p)!==tab);if(addSec)addSec.hidden=tab!=="stubs";
   $("yirBar").hidden=true;
@@ -2639,7 +2639,7 @@ $("age").addEventListener("input",e=>{state.settings.age=Number(e.target.value)|
 ["itemDed","credits"].forEach(k=>$(k).addEventListener("input",e=>{const t=state.settings.tax=state.settings.tax||{},cur=Object.assign({},taxIn(state.year)),v=String(e.target.value).trim();if(v===""||!isFinite(+v))delete cur[k];else cur[k]=Math.max(0,+v);t[state.year]=cur;save();renderSoon()}));
 ["otherInc","estPaid","otherWH","otherTax"].forEach(k=>$(k).addEventListener("input",e=>{const t=state.settings.tax=state.settings.tax||{};t[state.year]=Object.assign({},taxIn(state.year),{[k]:Number(e.target.value)||0});save();renderSoon()}));
 
-state.tab=["year","all","plan","stubs"].includes(ui.tab)?ui.tab:(isOpen("view")?"all":"year");state.view=state.tab==="all"?"all":"year";state.real=isOpen("real");state.yg=typeof ui.yg==="string"?ui.yg:"pay";
+state.tab=["check","year","all","plan","stubs"].includes(ui.tab)?ui.tab:(isOpen("view")?"all":"check");state.view=state.tab==="all"?"all":"year";state.real=isOpen("real");state.yg=typeof ui.yg==="string"?ui.yg:"pay";
 window.__applyTheme&&window.__applyTheme();initPanels();
 document.querySelectorAll("#yoyView .tbl-wrap").forEach((w,i)=>{const sec=w.closest("section.panel");if(!sec||sec.dataset.k==="yoyTbl")return;
   const t=w.querySelector("table"),key="tbl."+(t&&t.id||i);const b=document.createElement("button");b.type="button";b.className="tblbtn";
